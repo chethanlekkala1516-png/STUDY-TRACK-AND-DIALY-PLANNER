@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Timer,
   Play,
@@ -10,6 +11,8 @@ import {
   CheckCircle2,
   Volume2,
   VolumeX,
+  AlarmClock,
+  BellOff,
 } from 'lucide-react';
 import { useApp } from '@/contexts/AppContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -26,7 +29,27 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { todayStr, formatTime, formatDateTime } from '@/lib/date-utils';
 import { toast } from '@/lib/notifications';
-import { notifyStudyAlert, triggerHaptic } from '@/lib/mobile-native';
+import {
+  notifyStudyAlert,
+  triggerHaptic,
+  ensureAlarmNotificationChannel,
+  scheduleFocusEndNotification,
+  cancelFocusEndNotification,
+} from '@/lib/mobile-native';
+import {
+  ALARM_TONES,
+  type AlarmTone,
+  unlockAudio,
+  getSavedAlarmTone,
+  setSavedAlarmTone,
+  getSavedAlarmVolume,
+  setSavedAlarmVolume,
+  isTimerSoundEnabled,
+  setTimerSoundEnabled,
+  playAlarmToneOnce,
+  startRingingAlarm,
+  stopRingingAlarm,
+} from '@/lib/sound-engine';
 
 type Mode = 'focus' | 'break' | 'long_break';
 
@@ -47,6 +70,30 @@ export default function FocusMode() {
   const [timeLeft, setTimeLeft] = useState<number>(DEFAULT_DURATIONS.focus);
   const [isActive, setIsActive] = useState<boolean>(false);
   const [sessionStartTime, setSessionStartTime] = useState<string | null>(null);
+
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isTimerSoundEnabled());
+  const [alarmTone, setAlarmTone] = useState<AlarmTone>(() => getSavedAlarmTone());
+  const [alarmVolume, setAlarmVolume] = useState<number>(() => getSavedAlarmVolume());
+  const [isRinging, setIsRinging] = useState<boolean>(false);
+  const autoStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearAlarmRinging = () => {
+    if (autoStopTimerRef.current) {
+      clearTimeout(autoStopTimerRef.current);
+      autoStopTimerRef.current = null;
+    }
+    stopRingingAlarm();
+    setIsRinging(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (autoStopTimerRef.current) {
+        clearTimeout(autoStopTimerRef.current);
+      }
+      stopRingingAlarm();
+    };
+  }, []);
 
   const today = todayStr();
 
@@ -94,6 +141,16 @@ export default function FocusMode() {
       type: 'success',
     });
     void triggerHaptic('success');
+    void cancelFocusEndNotification();
+    if (soundEnabled) {
+      clearAlarmRinging();
+      startRingingAlarm(alarmTone, alarmVolume, 30000);
+      setIsRinging(true);
+      autoStopTimerRef.current = setTimeout(() => {
+        setIsRinging(false);
+        autoStopTimerRef.current = null;
+      }, 30000);
+    }
     void notifyStudyAlert(
       completedTitle,
       mode === 'focus'
@@ -110,25 +167,38 @@ export default function FocusMode() {
   };
 
   const startTimer = () => {
+    clearAlarmRinging();
+    unlockAudio();
+    void ensureAlarmNotificationChannel();
     if (!sessionStartTime) {
       setSessionStartTime(new Date().toISOString());
     }
     void triggerHaptic('light');
+    if (timeLeft > 0) {
+      const modeLabel =
+        mode === 'focus' ? 'Focus Session' : mode === 'break' ? 'Short Break' : 'Long Break';
+      void scheduleFocusEndNotification(timeLeft, modeLabel);
+    }
     setIsActive(true);
   };
 
   const pauseTimer = () => {
     setIsActive(false);
+    void cancelFocusEndNotification();
   };
 
   const resetTimer = () => {
+    clearAlarmRinging();
     setIsActive(false);
+    void cancelFocusEndNotification();
     setTimeLeft(activeDurationSeconds);
     setSessionStartTime(null);
   };
 
   const switchMode = (newMode: Mode) => {
+    clearAlarmRinging();
     setIsActive(false);
+    void cancelFocusEndNotification();
     setMode(newMode);
     setActiveDurationSeconds(DEFAULT_DURATIONS[newMode]);
     setTimeLeft(DEFAULT_DURATIONS[newMode]);
@@ -138,11 +208,46 @@ export default function FocusMode() {
   const applyCustomDuration = () => {
     if (customMinutes <= 0) return;
     const customSecs = Math.round(customMinutes * 60);
+    clearAlarmRinging();
     setIsActive(false);
+    void cancelFocusEndNotification();
     setActiveDurationSeconds(customSecs);
     setTimeLeft(customSecs);
     setSessionStartTime(null);
     toast({ title: `Duration set to ${customMinutes} minutes`, type: 'info' });
+  };
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setTimerSoundEnabled(next);
+    if (!next) {
+      clearAlarmRinging();
+    } else {
+      unlockAudio();
+    }
+    toast({
+      title: next ? 'Timer alarm sound enabled' : 'Timer alarm sound muted',
+      type: 'info',
+    });
+  };
+
+  const handleToneChange = (tone: AlarmTone) => {
+    setAlarmTone(tone);
+    setSavedAlarmTone(tone);
+    unlockAudio();
+    playAlarmToneOnce(tone, alarmVolume);
+  };
+
+  const handleVolumeChange = (volume: number) => {
+    setAlarmVolume(volume);
+    setSavedAlarmVolume(volume);
+  };
+
+  const handleTestSound = () => {
+    unlockAudio();
+    playAlarmToneOnce(alarmTone, alarmVolume);
+    void triggerHaptic('light');
   };
 
   const formatTimerDigits = (seconds: number) => {
@@ -289,6 +394,25 @@ export default function FocusMode() {
           </Button>
         </div>
 
+        {/* Ringing Alarm Alert Banner */}
+        {isRinging && (
+          <div className="mx-auto max-w-md rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/50 p-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 text-sm font-semibold">
+              <AlarmClock className="h-4 w-4 animate-pulse shrink-0" />
+              <span>Timer alarm is ringing!</span>
+            </div>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={clearAlarmRinging}
+              className="gap-1.5 h-8"
+            >
+              <BellOff className="h-3.5 w-3.5" />
+              <span>Stop Alarm</span>
+            </Button>
+          </div>
+        )}
+
         {/* Custom Duration Strip */}
         <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-center gap-2 text-xs text-gray-500">
           <span>Custom Duration:</span>
@@ -304,6 +428,74 @@ export default function FocusMode() {
           <Button variant="outline" size="sm" onClick={applyCustomDuration} className="h-8 text-xs">
             Set Custom
           </Button>
+        </div>
+
+        {/* Sound & Alarm Reminder Strip */}
+        <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs">
+            <Button
+              type="button"
+              variant={soundEnabled ? 'default' : 'outline'}
+              size="sm"
+              onClick={toggleSound}
+              className="h-8 gap-1.5 text-xs"
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              <span>{soundEnabled ? 'Sound On' : 'Sound Off'}</span>
+            </Button>
+
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="focus-alarm-tone" className="text-xs text-gray-500 sr-only">
+                Alarm Tone
+              </Label>
+              <Select value={alarmTone} onValueChange={(v) => handleToneChange(v as AlarmTone)}>
+                <SelectTrigger id="focus-alarm-tone" className="h-8 w-40 text-xs">
+                  <SelectValue placeholder="Select tone" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ALARM_TONES.map((tone) => (
+                    <SelectItem key={tone.id} value={tone.id} className="text-xs">
+                      {tone.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-center gap-2 min-w-[140px]">
+              <Volume2 className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={alarmVolume}
+                onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                aria-label="Timer alarm volume"
+                className="w-24 accent-indigo-600 cursor-pointer"
+              />
+              <span className="text-[11px] text-gray-500 w-8 tabular-nums">
+                {Math.round(alarmVolume * 100)}%
+              </span>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleTestSound}
+              className="h-8 text-xs"
+            >
+              Test Sound
+            </Button>
+
+            <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-xs text-indigo-600 dark:text-indigo-400">
+              <Link to="/alarms">
+                <AlarmClock className="h-3.5 w-3.5" />
+                <span>Manage Alarms</span>
+              </Link>
+            </Button>
+          </div>
         </div>
       </Card>
 

@@ -5,6 +5,7 @@ import { hideSplashScreen, isNativeApp } from '@/lib/mobile-native';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { AppProvider } from '@/contexts/AppContext';
+import { AlarmProvider } from '@/contexts/AlarmContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { ToastContainer } from '@/components/ui/toast';
@@ -19,6 +20,7 @@ import StudyGoals from '@/pages/StudyGoals';
 import Examinations from '@/pages/Examinations';
 import Assignments from '@/pages/Assignments';
 import FocusMode from '@/pages/FocusMode';
+import Alarms from '@/pages/Alarms';
 import CalendarPage from '@/pages/Calendar';
 import Analytics from '@/pages/Analytics';
 import Notes from '@/pages/Notes';
@@ -78,9 +80,10 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <AppProvider>
-          <ToastContainer />
-          <NativeAppBridge />
-          <Routes>
+          <AlarmProvider>
+            <ToastContainer />
+            <NativeAppBridge />
+            <Routes>
             {/* Public Auth Routes */}
             <Route element={<AuthLayout />}>
               <Route path="/login" element={<Login />} />
@@ -105,6 +108,7 @@ export default function App() {
               <Route path="/examinations" element={<Examinations />} />
               <Route path="/assignments" element={<Assignments />} />
               <Route path="/focus" element={<FocusMode />} />
+              <Route path="/alarms" element={<Alarms />} />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/notes" element={<Notes />} />
@@ -115,6 +119,7 @@ export default function App() {
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
+          </AlarmProvider>
         </AppProvider>
       </AuthProvider>
     </ThemeProvider>

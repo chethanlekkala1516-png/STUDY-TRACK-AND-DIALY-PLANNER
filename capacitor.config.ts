@@ -21,6 +21,7 @@ const config: CapacitorConfig = {
     },
     LocalNotifications: {
       iconColor: '#4f46e5',
+      sound: 'study_alarm.wav',
     },
   },
 };
