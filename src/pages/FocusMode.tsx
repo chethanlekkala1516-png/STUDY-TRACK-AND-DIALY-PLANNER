@@ -13,7 +13,9 @@ import {
   VolumeX,
   AlarmClock,
   BellOff,
+  Sliders,
 } from 'lucide-react';
+import { SoundEditorDialog } from '@/components/SoundEditorDialog';
 import { useApp } from '@/contexts/AppContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -44,6 +46,8 @@ import {
   setSavedAlarmTone,
   getSavedAlarmVolume,
   setSavedAlarmVolume,
+  getSavedAlarmDurationSec,
+  getToneDisplayLabel,
   isTimerSoundEnabled,
   setTimerSoundEnabled,
   playAlarmToneOnce,
@@ -74,6 +78,8 @@ export default function FocusMode() {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isTimerSoundEnabled());
   const [alarmTone, setAlarmTone] = useState<AlarmTone>(() => getSavedAlarmTone());
   const [alarmVolume, setAlarmVolume] = useState<number>(() => getSavedAlarmVolume());
+  const [soundDurationSec, setSoundDurationSec] = useState<number>(() => getSavedAlarmDurationSec());
+  const [soundEditorOpen, setSoundEditorOpen] = useState<boolean>(false);
   const [isRinging, setIsRinging] = useState<boolean>(false);
   const autoStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -144,12 +150,13 @@ export default function FocusMode() {
     void cancelFocusEndNotification();
     if (soundEnabled) {
       clearAlarmRinging();
-      startRingingAlarm(alarmTone, alarmVolume, 30000);
+      const ringMs = Math.max(5, soundDurationSec) * 1000;
+      startRingingAlarm(alarmTone, alarmVolume, ringMs);
       setIsRinging(true);
       autoStopTimerRef.current = setTimeout(() => {
         setIsRinging(false);
         autoStopTimerRef.current = null;
-      }, 30000);
+      }, ringMs);
     }
     void notifyStudyAlert(
       completedTitle,
@@ -455,7 +462,7 @@ export default function FocusMode() {
                 <SelectContent>
                   {ALARM_TONES.map((tone) => (
                     <SelectItem key={tone.id} value={tone.id} className="text-xs">
-                      {tone.label}
+                      {tone.id === 'custom' ? getToneDisplayLabel('custom') : tone.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -489,6 +496,17 @@ export default function FocusMode() {
               Test Sound
             </Button>
 
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSoundEditorOpen(true)}
+              className="h-8 gap-1.5 text-xs border-indigo-200 dark:border-indigo-900/60 text-indigo-700 dark:text-indigo-300"
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              <span>Edit Sound</span>
+            </Button>
+
             <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-xs text-indigo-600 dark:text-indigo-400">
               <Link to="/alarms">
                 <AlarmClock className="h-3.5 w-3.5" />
@@ -496,8 +514,21 @@ export default function FocusMode() {
               </Link>
             </Button>
           </div>
+          <p className="text-[11px] text-gray-400 text-center">
+            Rings for {soundDurationSec}s when focus ends. Tap <strong>Edit Sound</strong> to upload your own audio or build a custom tone.
+          </p>
         </div>
       </Card>
+
+      <SoundEditorDialog
+        open={soundEditorOpen}
+        onOpenChange={setSoundEditorOpen}
+        onSaved={(tone, vol, dur) => {
+          setAlarmTone(tone);
+          setAlarmVolume(vol);
+          setSoundDurationSec(dur);
+        }}
+      />
 
       {/* ─── Focus History Log ───────────────────────────────────────── */}
       <Card>

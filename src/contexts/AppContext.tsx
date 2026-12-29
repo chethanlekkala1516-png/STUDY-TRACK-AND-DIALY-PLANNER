@@ -60,6 +60,11 @@ interface AppContextType {
   deleteNote: (id: string) => Promise<void>;
   // Reset demo seed
   resetToSampleData: () => void;
+  // Import backup data (merge or replace)
+  importWorkspaceData: (
+    payload: Record<string, unknown>,
+    mode: 'replace' | 'merge'
+  ) => Promise<{ importedCount: number }>;
   // Refresh
   refreshAll: () => Promise<void>;
 }
@@ -450,6 +455,219 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     toast({ title: 'Workspace reset to standard student dataset', type: 'info' });
   }, [userId, user, canSyncSupabase, saveLocal]);
+
+  const importWorkspaceData = useCallback(
+    async (
+      payload: Record<string, unknown>,
+      mode: 'replace' | 'merge'
+    ): Promise<{ importedCount: number }> => {
+      const asArray = <T,>(val: unknown): T[] => (Array.isArray(val) ? (val as T[]) : []);
+      const isUuidLike = (id: unknown): id is string =>
+        typeof id === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+      const subjectIdMap = new Map<string, string>();
+      const existingSubjectIds = new Set(subjects.map((s) => s.id));
+
+      const mapSubjects = (raw: Subject[]): Subject[] =>
+        raw.map((s) => {
+          const oldId = typeof s.id === 'string' ? s.id : '';
+          let newId = isUuidLike(oldId) ? oldId : generateUuid();
+          if (mode === 'merge' && existingSubjectIds.has(newId)) {
+            newId = generateUuid();
+          }
+          if (oldId) subjectIdMap.set(oldId, newId);
+          return {
+            ...s,
+            id: newId,
+            user_id: userId,
+            created_at: s.created_at || new Date().toISOString(),
+          };
+        });
+
+      const remapItem = <T extends { id?: string; user_id?: string; subject_id?: string | null }>(
+        item: T,
+        existingIds: Set<string>
+      ): T => {
+        let nextId = isUuidLike(item.id) ? item.id : generateUuid();
+        if (mode === 'merge' && existingIds.has(nextId)) {
+          nextId = generateUuid();
+        }
+        const rawSubId = item.subject_id;
+        let nextSubId = rawSubId ?? null;
+        if (typeof rawSubId === 'string') {
+          nextSubId = subjectIdMap.get(rawSubId) || (existingSubjectIds.has(rawSubId) ? rawSubId : null);
+        }
+        return {
+          ...item,
+          id: nextId,
+          user_id: userId,
+          ...(item.subject_id !== undefined ? { subject_id: nextSubId } : {}),
+        };
+      };
+
+      const rawSubjects = asArray<Subject>(payload.subjects);
+      const rawTasks = asArray<Task>(payload.tasks);
+      const rawActivities = asArray<DailyActivity>(payload.activities);
+      const rawTimetable = asArray<TimetableSession>(payload.timetableSessions);
+      const rawGoals = asArray<StudyGoal>(payload.goals);
+      const rawExams = asArray<Examination>(payload.examinations);
+      const rawAssignments = asArray<Assignment>(payload.assignments);
+      const rawFocus = asArray<FocusSession>(payload.focusSessions);
+      const rawReflections = asArray<DailyReflection>(payload.reflections);
+      const rawNotes = asArray<Note>(payload.notes);
+
+      const newSubjects = mapSubjects(rawSubjects);
+      const newTasks = rawTasks.map((x) => remapItem(x, new Set(tasks.map((t) => t.id))));
+      const newActivities = rawActivities.map((x) => remapItem(x, new Set(activities.map((a) => a.id))));
+      const newTimetable = rawTimetable.map((x) => remapItem(x, new Set(timetableSessions.map((t) => t.id))));
+      const newGoals = rawGoals.map((x) => remapItem(x, new Set(goals.map((g) => g.id))));
+      const newExams = rawExams.map((x) => remapItem(x, new Set(examinations.map((e) => e.id))));
+      const newAssignments = rawAssignments.map((x) => remapItem(x, new Set(assignments.map((a) => a.id))));
+      const newFocus = rawFocus.map((x) => remapItem(x, new Set(focusSessions.map((f) => f.id))));
+      const newReflections = rawReflections.map((x) => ({
+        ...x,
+        id: isUuidLike(x.id) ? x.id : generateUuid(),
+        user_id: userId,
+      }));
+      const newNotes = rawNotes.map((x) => remapItem(x, new Set(notes.map((n) => n.id))));
+
+      const nextSubjects = mode === 'replace' ? newSubjects : [...subjects, ...newSubjects];
+      const nextTasks = mode === 'replace' ? newTasks : [...newTasks, ...tasks];
+      const nextActivities = mode === 'replace' ? newActivities : [...newActivities, ...activities];
+      const nextTimetable = mode === 'replace' ? newTimetable : [...newTimetable, ...timetableSessions];
+      const nextGoals = mode === 'replace' ? newGoals : [...newGoals, ...goals];
+      const nextExams = mode === 'replace' ? newExams : [...newExams, ...examinations];
+      const nextAssignments = mode === 'replace' ? newAssignments : [...newAssignments, ...assignments];
+      const nextFocus = mode === 'replace' ? newFocus : [...newFocus, ...focusSessions];
+      const nextReflections =
+        mode === 'replace'
+          ? newReflections
+          : [
+              ...newReflections,
+              ...reflections.filter((r) => !newReflections.some((nr) => nr.reflection_date === r.reflection_date)),
+            ];
+      const nextNotes = mode === 'replace' ? newNotes : [...newNotes, ...notes];
+
+      setSubjects(nextSubjects);
+      setTasks(nextTasks);
+      setActivities(nextActivities);
+      setTimetableSessions(nextTimetable);
+      setGoals(nextGoals);
+      setExaminations(nextExams);
+      setAssignments(nextAssignments);
+      setFocusSessions(nextFocus);
+      setReflections(nextReflections);
+      setNotes(nextNotes);
+
+      saveLocal('subjects', nextSubjects);
+      saveLocal('tasks', nextTasks);
+      saveLocal('activities', nextActivities);
+      saveLocal('timetableSessions', nextTimetable);
+      saveLocal('goals', nextGoals);
+      saveLocal('examinations', nextExams);
+      saveLocal('assignments', nextAssignments);
+      saveLocal('focusSessions', nextFocus);
+      saveLocal('reflections', nextReflections);
+      saveLocal('notes', nextNotes);
+
+      if (canSyncSupabase && user) {
+        if (mode === 'replace') {
+          const clearTables = [
+            'daily_activities',
+            'notes',
+            'daily_reflections',
+            'focus_sessions',
+            'assignments',
+            'examinations',
+            'study_goals',
+            'timetable_sessions',
+            'tasks',
+            'subjects',
+          ] as const;
+          for (const table of clearTables) {
+            await runSupabaseWrite(
+              `clear ${table}`,
+              supabase.from(table).delete().eq('user_id', user.id)
+            );
+          }
+        }
+
+        if (newSubjects.length > 0) {
+          await runSupabaseWrite('import subjects', supabase.from('subjects').insert(newSubjects));
+        }
+        if (newTasks.length > 0) {
+          await runSupabaseWrite('import tasks', supabase.from('tasks').insert(newTasks));
+        }
+        if (newTimetable.length > 0) {
+          await runSupabaseWrite(
+            'import timetable',
+            supabase.from('timetable_sessions').insert(newTimetable)
+          );
+        }
+        if (newActivities.length > 0) {
+          await runSupabaseWrite(
+            'import activities',
+            supabase.from('daily_activities').insert(newActivities)
+          );
+        }
+        if (newGoals.length > 0) {
+          await runSupabaseWrite('import goals', supabase.from('study_goals').insert(newGoals));
+        }
+        if (newExams.length > 0) {
+          await runSupabaseWrite('import exams', supabase.from('examinations').insert(newExams));
+        }
+        if (newAssignments.length > 0) {
+          await runSupabaseWrite(
+            'import assignments',
+            supabase.from('assignments').insert(newAssignments)
+          );
+        }
+        if (newFocus.length > 0) {
+          await runSupabaseWrite('import focus', supabase.from('focus_sessions').insert(newFocus));
+        }
+        if (newReflections.length > 0) {
+          await runSupabaseWrite(
+            'import reflections',
+            supabase.from('daily_reflections').upsert(newReflections)
+          );
+        }
+        if (newNotes.length > 0) {
+          await runSupabaseWrite('import notes', supabase.from('notes').insert(newNotes));
+        }
+      }
+
+      const importedCount =
+        newSubjects.length +
+        newTasks.length +
+        newActivities.length +
+        newTimetable.length +
+        newGoals.length +
+        newExams.length +
+        newAssignments.length +
+        newFocus.length +
+        newReflections.length +
+        newNotes.length;
+
+      return { importedCount };
+    },
+    [
+      userId,
+      user,
+      canSyncSupabase,
+      saveLocal,
+      subjects,
+      tasks,
+      activities,
+      timetableSessions,
+      goals,
+      examinations,
+      assignments,
+      focusSessions,
+      reflections,
+      notes,
+    ]
+  );
 
   // ─── Subjects ───
   async function addSubject(data: Partial<Subject>) {
@@ -1021,6 +1239,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateNote,
         deleteNote,
         resetToSampleData,
+        importWorkspaceData,
         refreshAll: fetchAll,
       }}
     >

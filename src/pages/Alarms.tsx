@@ -8,7 +8,9 @@ import {
   BellRing,
   Sparkles,
   ShieldAlert,
+  Sliders,
 } from 'lucide-react';
+import { SoundEditorDialog } from '@/components/SoundEditorDialog';
 import { useAlarms, type StudyAlarm } from '@/contexts/AlarmContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -88,6 +90,7 @@ export default function Alarms() {
   const [formTone, setFormTone] = useState<AlarmTone>('chime');
   const [formVolume, setFormVolume] = useState<number>(0.85);
   const [formSnooze, setFormSnooze] = useState<number>(5);
+  const [soundEditorOpen, setSoundEditorOpen] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -216,6 +219,16 @@ export default function Alarms() {
           >
             <Volume2 className="h-4 w-4" />
             Test Sound
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setSoundEditorOpen(true)}
+            className="gap-1.5 text-xs bg-white/15 hover:bg-white/25 text-white border-0"
+          >
+            <Sliders className="h-4 w-4" />
+            Edit Sound
           </Button>
           <Button
             type="button"
@@ -530,6 +543,15 @@ export default function Alarms() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <SoundEditorDialog
+        open={soundEditorOpen}
+        onOpenChange={setSoundEditorOpen}
+        onSaved={(tone, vol) => {
+          setFormTone(tone);
+          setFormVolume(vol);
+        }}
+      />
     </div>
   );
 }

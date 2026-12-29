@@ -910,6 +910,12 @@
     margin-block-start: calc(calc(var(--spacing) * 8) * var(--tw-space-y-reverse));
     margin-block-end: calc(calc(var(--spacing) * 8) * calc(1 - var(--tw-space-y-reverse)));
   }
+  .gap-x-3 {
+    column-gap: calc(var(--spacing) * 3);
+  }
+  .gap-y-1 {
+    row-gap: var(--spacing);
+  }
   :where(.divide-y > :not(:last-child)) {
     --tw-divide-y-reverse: 0;
     border-bottom-style: var(--tw-border-style);
@@ -1128,6 +1134,9 @@
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab, var(--color-rose-500) 40%, transparent);
     }
+  }
+  .border-rose-600 {
+    border-color: var(--color-rose-600);
   }
   .border-teal-100 {
     border-color: var(--color-teal-100);
@@ -2327,6 +2336,9 @@
     .sm\:inline {
       display: inline;
     }
+    .sm\:w-auto {
+      width: auto;
+    }
     .sm\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -2787,6 +2799,14 @@
         background-color: color-mix(in oklab, var(--color-gray-800) 50%, transparent);
       }
     }
+    .dark\:bg-gray-800\/60 {
+      background-color: color-mix(in srgb, oklch(27.8% 0.033 256.848) 60%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:bg-gray-800\/60 {
+        background-color: color-mix(in oklab, var(--color-gray-800) 60%, transparent);
+      }
+    }
     .dark\:bg-gray-900 {
       background-color: var(--color-gray-900);
     }
@@ -2841,6 +2861,14 @@
         background-color: color-mix(in oklab, var(--color-indigo-950) 20%, transparent);
       }
     }
+    .dark\:bg-indigo-950\/40 {
+      background-color: color-mix(in srgb, oklch(25.7% 0.09 281.288) 40%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:bg-indigo-950\/40 {
+        background-color: color-mix(in oklab, var(--color-indigo-950) 40%, transparent);
+      }
+    }
     .dark\:bg-indigo-950\/50 {
       background-color: color-mix(in srgb, oklch(25.7% 0.09 281.288) 50%, transparent);
     }
@@ -2879,6 +2907,14 @@
     @supports (color: color-mix(in lab, red, red)) {
       .dark\:bg-rose-950\/20 {
         background-color: color-mix(in oklab, var(--color-rose-950) 20%, transparent);
+      }
+    }
+    .dark\:bg-rose-950\/40 {
+      background-color: color-mix(in srgb, oklch(27.1% 0.105 12.094) 40%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:bg-rose-950\/40 {
+        background-color: color-mix(in oklab, var(--color-rose-950) 40%, transparent);
       }
     }
     .dark\:bg-rose-950\/50 {

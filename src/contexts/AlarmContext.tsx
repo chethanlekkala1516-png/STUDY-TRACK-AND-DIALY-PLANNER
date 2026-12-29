@@ -40,6 +40,7 @@ interface AlarmContextType {
   updateAlarm: (id: string, data: Partial<StudyAlarm>) => void;
   toggleAlarm: (id: string) => void;
   deleteAlarm: (id: string) => void;
+  importAlarms: (incoming: StudyAlarm[], mode: 'replace' | 'merge') => number;
   dismissRinging: () => void;
   snoozeRinging: () => void;
 }
@@ -231,6 +232,53 @@ export function AlarmProvider({ children }: { children: React.ReactNode }) {
     toast({ title: 'Alarm deleted', type: 'info' });
   };
 
+  const importAlarms = useCallback(
+    (incoming: StudyAlarm[], mode: 'replace' | 'merge'): number => {
+      if (!Array.isArray(incoming)) return 0;
+      const validTones = new Set(['chime', 'bell', 'pulse', 'gentle', 'custom']);
+      const normalized: StudyAlarm[] = incoming
+        .filter((a) => a && typeof a.time === 'string' && /^\d{2}:\d{2}$/.test(a.time))
+        .map((a, idx) => ({
+          id:
+            typeof a.id === 'string' && a.id.trim()
+              ? a.id.trim()
+              : `alarm_imp_${Date.now()}_${idx}`,
+          title: typeof a.title === 'string' && a.title.trim() ? a.title.trim() : 'Study Alarm',
+          time: a.time,
+          days: Array.isArray(a.days)
+            ? a.days.filter((d): d is number => typeof d === 'number' && d >= 0 && d <= 6)
+            : [],
+          tone: validTones.has(a.tone) ? a.tone : 'chime',
+          volume:
+            typeof a.volume === 'number' && Number.isFinite(a.volume)
+              ? Math.min(1, Math.max(0.1, a.volume))
+              : 0.85,
+          snoozeMinutes:
+            typeof a.snoozeMinutes === 'number' && Number.isFinite(a.snoozeMinutes)
+              ? Math.min(60, Math.max(1, Math.round(a.snoozeMinutes)))
+              : 5,
+          enabled: Boolean(a.enabled),
+          created_at:
+            typeof a.created_at === 'string' && a.created_at
+              ? a.created_at
+              : new Date().toISOString(),
+        }));
+
+      if (mode === 'replace') {
+        persistAlarms(normalized);
+        return normalized.length;
+      }
+
+      const existingIds = new Set(alarms.map((a) => a.id));
+      const deduped = normalized.map((a) =>
+        existingIds.has(a.id) ? { ...a, id: `${a.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` } : a
+      );
+      persistAlarms([...deduped, ...alarms]);
+      return deduped.length;
+    },
+    [alarms, persistAlarms]
+  );
+
   const dismissRinging = () => {
     stopRingingAlarm();
     setRinging(null);
@@ -259,6 +307,7 @@ export function AlarmProvider({ children }: { children: React.ReactNode }) {
         updateAlarm,
         toggleAlarm,
         deleteAlarm,
+        importAlarms,
         dismissRinging,
         snoozeRinging,
       }}

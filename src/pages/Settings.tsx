@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Settings as SettingsIcon,
   User,
   Palette,
   Clock,
   Download,
+  Upload,
+  Database,
   Trash2,
   Plus,
   RefreshCw,
@@ -17,6 +19,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useApp } from '@/contexts/AppContext';
+import { useAlarms, type StudyAlarm } from '@/contexts/AlarmContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,6 +41,11 @@ import {
 import { toast } from '@/lib/notifications';
 import { SUBJECT_COLORS } from '@/lib/utils';
 import { exportTextFile } from '@/lib/mobile-native';
+import {
+  exportSoundPreferences,
+  importSoundPreferences,
+  type SoundPreferencesBackup,
+} from '@/lib/sound-engine';
 
 export default function Settings() {
   const { profile, updateProfile, signOut } = useAuth();
@@ -52,9 +60,20 @@ export default function Settings() {
     goals,
     examinations,
     assignments,
+    focusSessions,
+    reflections,
     notes,
     resetToSampleData,
+    importWorkspaceData,
   } = useApp();
+  const { alarms, importAlarms } = useAlarms();
+
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importFileName, setImportFileName] = useState('');
+  const [pendingBackup, setPendingBackup] = useState<Record<string, unknown> | null>(null);
+  const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
+  const [importing, setImporting] = useState(false);
 
   // Profile Form state
   const [fullName, setFullName] = useState(profile?.full_name || 'Alex Morgan');
@@ -115,6 +134,8 @@ export default function Settings() {
 
   const handleExportData = async () => {
     const backup = {
+      app: 'StudyFlow',
+      version: 2,
       exported_at: new Date().toISOString(),
       profile,
       subjects,
@@ -124,7 +145,11 @@ export default function Settings() {
       goals,
       examinations,
       assignments,
+      focusSessions,
+      reflections,
       notes,
+      alarms,
+      soundPreferences: exportSoundPreferences(),
     };
 
     const filename = `studyflow_export_${new Date().toISOString().slice(0, 10)}.json`;
@@ -133,10 +158,110 @@ export default function Settings() {
     toast({ title: 'Student workspace backup exported (JSON)', type: 'success' });
   };
 
+  const handleImportFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        toast({
+          title: 'Invalid backup file',
+          description: 'Please select a valid StudyFlow JSON export file.',
+          type: 'error',
+        });
+        return;
+      }
+
+      const knownKeys = [
+        'subjects',
+        'activities',
+        'tasks',
+        'timetableSessions',
+        'goals',
+        'examinations',
+        'assignments',
+        'focusSessions',
+        'reflections',
+        'notes',
+        'alarms',
+        'soundPreferences',
+      ];
+      const hasKnownData = knownKeys.some((k) => k in parsed);
+      if (!hasKnownData) {
+        toast({
+          title: 'No StudyFlow data found',
+          description: 'This JSON file does not contain recognizable planner records.',
+          type: 'warning',
+        });
+        return;
+      }
+
+      setPendingBackup(parsed as Record<string, unknown>);
+      setImportFileName(file.name);
+      setImportMode('merge');
+      setImportModalOpen(true);
+    } catch {
+      toast({
+        title: 'Could not read JSON file',
+        description: 'Make sure the file is valid UTF-8 JSON.',
+        type: 'error',
+      });
+    }
+  };
+
+  const confirmImportData = async () => {
+    if (!pendingBackup) return;
+    setImporting(true);
+    try {
+      const { importedCount } = await importWorkspaceData(pendingBackup, importMode);
+
+      let alarmCount = 0;
+      if (Array.isArray(pendingBackup.alarms)) {
+        alarmCount = importAlarms(pendingBackup.alarms as StudyAlarm[], importMode);
+      }
+
+      if (pendingBackup.soundPreferences && typeof pendingBackup.soundPreferences === 'object') {
+        importSoundPreferences(pendingBackup.soundPreferences as Partial<SoundPreferencesBackup>);
+      }
+
+      setImportModalOpen(false);
+      setPendingBackup(null);
+      toast({
+        title: `Import complete (${importMode === 'replace' ? 'Replaced' : 'Merged'})`,
+        description: `Imported ${importedCount} workspace record${importedCount === 1 ? '' : 's'}${
+          alarmCount > 0 ? ` and ${alarmCount} alarm${alarmCount === 1 ? '' : 's'}` : ''
+        }.`,
+        type: 'success',
+      });
+    } catch (err) {
+      toast({
+        title: 'Import failed',
+        description: err instanceof Error ? err.message : 'Unexpected error during import.',
+        type: 'error',
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const getCount = (key: string) =>
+    pendingBackup && Array.isArray(pendingBackup[key]) ? (pendingBackup[key] as unknown[]).length : 0;
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
+      <input
+        ref={importInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={handleImportFileSelected}
+      />
+
       {/* ─── Header ─────────────────────────────────────────────────── */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-xs flex items-center justify-between">
+      <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <SettingsIcon className="h-5 w-5 text-indigo-600" />
           <h2 className="font-bold text-base text-gray-900 dark:text-white">
@@ -144,15 +269,26 @@ export default function Settings() {
           </h2>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleExportData}
-          className="gap-1.5 text-xs h-8"
-        >
-          <Download className="h-3.5 w-3.5" />
-          <span>Export All Data</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => importInputRef.current?.click()}
+            className="gap-1.5 text-xs h-8"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>Import Backup</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportData}
+            className="gap-1.5 text-xs h-8"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export All Data</span>
+          </Button>
+        </div>
       </div>
 
       {/* ─── 1. Student Profile Settings ─────────────────────────────── */}
@@ -349,7 +485,62 @@ export default function Settings() {
         </CardContent>
       </Card>
 
-      {/* ─── 4. Account & Workspace Diagnostics ───────────────────────── */}
+      {/* ─── 4. Export & Import Backup Data ──────────────────────────── */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-bold flex items-center gap-2">
+            <Database className="h-4 w-4 text-indigo-600" />
+            <span>Export & Import Data</span>
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Save a full JSON backup of your planner, tasks, timetable, focus history, notes, alarms,
+            and sound preferences — or restore one on web or Android.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-4 rounded-xl border border-gray-100 dark:border-gray-800 flex flex-col justify-between gap-3">
+              <div>
+                <p className="font-semibold text-xs text-gray-900 dark:text-white">
+                  Export Full Backup (.json)
+                </p>
+                <p className="text-[11px] text-gray-500 mt-1">
+                  Downloads {subjects.length} subjects, {tasks.length} tasks, {activities.length}{' '}
+                  activities, {timetableSessions.length} timetable slots, {focusSessions.length}{' '}
+                  focus sessions, {notes.length} notes, and {alarms.length} alarms.
+                </p>
+              </div>
+              <Button size="sm" onClick={handleExportData} className="gap-1.5 text-xs w-full sm:w-auto">
+                <Download className="h-3.5 w-3.5" />
+                <span>Export Data</span>
+              </Button>
+            </div>
+
+            <div className="p-4 rounded-xl border border-gray-100 dark:border-gray-800 flex flex-col justify-between gap-3">
+              <div>
+                <p className="font-semibold text-xs text-gray-900 dark:text-white">
+                  Import Backup (.json)
+                </p>
+                <p className="text-[11px] text-gray-500 mt-1">
+                  Restore a previously exported StudyFlow JSON file. Choose to merge with your
+                  current records or replace them completely.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => importInputRef.current?.click()}
+                className="gap-1.5 text-xs w-full sm:w-auto"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Import Data</span>
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ─── 5. Account & Workspace Diagnostics ───────────────────────── */}
       <Card className="border-rose-100 dark:border-rose-950/40">
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-bold text-rose-700 dark:text-rose-400">
@@ -436,6 +627,94 @@ export default function Settings() {
               <Button type="submit">Create Subject</Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── Import Backup Confirmation Dialog ───────────────────────── */}
+      <Dialog open={importModalOpen} onOpenChange={setImportModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-4 w-4 text-indigo-600" />
+              <span>Import StudyFlow Backup</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/70 dark:border-gray-700 text-xs space-y-1.5">
+              <p className="font-semibold text-gray-900 dark:text-white truncate">
+                {importFileName}
+              </p>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-gray-600 dark:text-gray-300">
+                <span>Subjects: {getCount('subjects')}</span>
+                <span>Tasks: {getCount('tasks')}</span>
+                <span>Activities: {getCount('activities')}</span>
+                <span>Timetable: {getCount('timetableSessions')}</span>
+                <span>Goals: {getCount('goals')}</span>
+                <span>Exams: {getCount('examinations')}</span>
+                <span>Assignments: {getCount('assignments')}</span>
+                <span>Focus Logs: {getCount('focusSessions')}</span>
+                <span>Notes: {getCount('notes')}</span>
+                <span>Alarms: {getCount('alarms')}</span>
+              </div>
+              {Boolean(pendingBackup?.soundPreferences) && (
+                <p className="text-[11px] text-indigo-600 dark:text-indigo-400 pt-1">
+                  Includes saved focus timer & alarm sound preferences.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold">Import Mode</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportMode('merge')}
+                  className={`p-3 rounded-xl border text-left transition-colors ${
+                    importMode === 'merge'
+                      ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40'
+                      : 'border-gray-200 dark:border-gray-700'
+                  }`}
+                >
+                  <p className="text-xs font-semibold text-gray-900 dark:text-white">Merge</p>
+                  <p className="text-[11px] text-gray-500">Keep current data & add imported items</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportMode('replace')}
+                  className={`p-3 rounded-xl border text-left transition-colors ${
+                    importMode === 'replace'
+                      ? 'border-rose-600 bg-rose-50 dark:bg-rose-950/40'
+                      : 'border-gray-200 dark:border-gray-700'
+                  }`}
+                >
+                  <p className="text-xs font-semibold text-gray-900 dark:text-white">Replace</p>
+                  <p className="text-[11px] text-gray-500">Overwrite current data with backup</p>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setImportModalOpen(false)}
+              disabled={importing}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant={importMode === 'replace' ? 'destructive' : 'default'}
+              onClick={confirmImportData}
+              disabled={importing}
+              className="gap-1.5"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>{importing ? 'Importing...' : importMode === 'replace' ? 'Replace & Import' : 'Merge & Import'}</span>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
