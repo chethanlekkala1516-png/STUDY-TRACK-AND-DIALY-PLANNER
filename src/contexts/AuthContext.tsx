@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { isNativeApp } from '@/lib/mobile-native';
 import type { Session, User } from '@supabase/supabase-js';
 import type { Profile } from '@/types';
 
@@ -9,7 +10,11 @@ interface AuthContextType {
   profile: Profile | null;
   loading: boolean;
   isDemoMode: boolean;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error?: string }>;
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string
+  ) => Promise<{ error?: string; needsEmailConfirmation?: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signInAsDemo: () => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
@@ -206,14 +211,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       options: { data: { full_name: fullName } },
     });
     if (error) return { error: error.message };
-    if (data.user) {
+
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        error: 'An account with this email already exists. Please sign in or reset your password.',
+      };
+    }
+
+    if (data.user && data.session) {
+      localStorage.removeItem('studyflow_local_auth');
+      setSession(data.session);
+      setUser(data.user);
+      setIsDemoMode(false);
       await supabase.from('profiles').upsert({
         id: data.user.id,
         full_name: fullName,
         email,
         created_at: new Date().toISOString(),
       });
+      await fetchProfile(data.user.id);
+      return {};
     }
+
+    if (data.user && !data.session) {
+      return { needsEmailConfirmation: true };
+    }
+
     return {};
   }
 
@@ -304,8 +327,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isSupabaseConfigured) {
       return {};
     }
+    const redirectOrigin = isNativeApp()
+      ? 'https://studyflow-student-app.vercel.app'
+      : window.location.origin;
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${redirectOrigin}/reset-password`,
     });
     if (error) return { error: error.message };
     return {};

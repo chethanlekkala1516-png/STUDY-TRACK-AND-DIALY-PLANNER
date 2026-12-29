@@ -23,6 +23,9 @@ jobs:
         run: npm ci
 
       - name: Build web assets and sync Capacitor Android
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://pwnmphdsntnxotisvoiy.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_iAWiPUxm0K3YGIyXjeXtCA_41BckYh1' }}
         run: npm run mobile:build
 
       - name: Setup Java 21

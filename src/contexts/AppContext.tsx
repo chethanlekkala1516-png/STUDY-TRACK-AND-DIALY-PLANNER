@@ -103,34 +103,35 @@ function getInitialSeedData(userId: string) {
   const nextWeek = format(addDays(new Date(), 7), 'yyyy-MM-dd');
   const pastDay = format(subDays(new Date(), 2), 'yyyy-MM-dd');
 
+  const subIds = [generateUuid(), generateUuid(), generateUuid(), generateUuid(), generateUuid()];
+
   const subjects: Subject[] = [
-    { id: 'sub-1', user_id: userId, name: 'Data Structures & Algorithms', color: '#6366f1', created_at: today },
-    { id: 'sub-2', user_id: userId, name: 'Operating Systems', color: '#3b82f6', created_at: today },
-    { id: 'sub-3', user_id: userId, name: 'Computer Networks', color: '#10b981', created_at: today },
-    { id: 'sub-4', user_id: userId, name: 'Database Management', color: '#f59e0b', created_at: today },
-    { id: 'sub-5', user_id: userId, name: 'Web Engineering', color: '#8b5cf6', created_at: today },
+    { id: subIds[0], user_id: userId, name: 'Data Structures & Algorithms', color: '#6366f1', created_at: today },
+    { id: subIds[1], user_id: userId, name: 'Operating Systems', color: '#3b82f6', created_at: today },
+    { id: subIds[2], user_id: userId, name: 'Computer Networks', color: '#10b981', created_at: today },
+    { id: subIds[3], user_id: userId, name: 'Database Management', color: '#f59e0b', created_at: today },
+    { id: subIds[4], user_id: userId, name: 'Web Engineering', color: '#8b5cf6', created_at: today },
   ];
 
-  // 10 activities: 7 completed, 2 pending, 1 cancelled for today => 7 / (10-1 cancelled = 9) or 7 / 10 depending on status
-  // User Prompt Test Case 1: 10 daily activities, 7 completed => 70%
+  // 10 activities: 7 completed, 3 pending for today => 70%
   const activities: DailyActivity[] = [
-    { id: 'act-1', user_id: userId, subject_id: 'sub-1', linked_task_id: null, linked_session_id: null, title: 'Binary Trees Revision', description: 'Review traversal algorithms and BST balancing', activity_date: today, start_time: '08:00', end_time: '09:00', category: 'study', priority: 'high', estimated_minutes: 60, actual_minutes: 60, status: 'completed', notes: 'Mastered Morris Traversal', created_at: today },
-    { id: 'act-2', user_id: userId, subject_id: 'sub-2', linked_task_id: null, linked_session_id: null, title: 'OS Lecture: Memory Management', description: 'Virtual memory and paging notes', activity_date: today, start_time: '09:15', end_time: '10:15', category: 'college', priority: 'medium', estimated_minutes: 60, actual_minutes: 60, status: 'completed', notes: null, created_at: today },
-    { id: 'act-3', user_id: userId, subject_id: null, linked_task_id: null, linked_session_id: null, title: 'Morning Coffee & Routine', description: null, activity_date: today, start_time: '10:15', end_time: '10:30', category: 'break', priority: 'low', estimated_minutes: 15, actual_minutes: 15, status: 'completed', notes: null, created_at: today },
-    { id: 'act-4', user_id: userId, subject_id: 'sub-3', linked_task_id: null, linked_session_id: null, title: 'Network Layer Protocols Practice', description: 'Solve subnetting exercises', activity_date: today, start_time: '11:00', end_time: '12:30', category: 'study', priority: 'high', estimated_minutes: 90, actual_minutes: 90, status: 'completed', notes: null, created_at: today },
-    { id: 'act-5', user_id: userId, subject_id: 'sub-4', linked_task_id: null, linked_session_id: null, title: 'SQL Query Optimization Lab', description: 'Index creation and EXPLAIN analysis', activity_date: today, start_time: '13:30', end_time: '14:30', category: 'homework', priority: 'medium', estimated_minutes: 60, actual_minutes: 60, status: 'completed', notes: null, created_at: today },
-    { id: 'act-6', user_id: userId, subject_id: 'sub-5', linked_task_id: null, linked_session_id: null, title: 'React Performance Profiling', description: 'Explore useMemo, memo and virtualization', activity_date: today, start_time: '15:00', end_time: '16:00', category: 'study', priority: 'medium', estimated_minutes: 60, actual_minutes: 60, status: 'completed', notes: null, created_at: today },
-    { id: 'act-7', user_id: userId, subject_id: null, linked_task_id: null, linked_session_id: null, title: 'Jogging & Light Stretching', description: 'Keep the body active', activity_date: today, start_time: '17:00', end_time: '17:45', category: 'exercise', priority: 'low', estimated_minutes: 45, actual_minutes: 45, status: 'completed', notes: null, created_at: today },
-    { id: 'act-8', user_id: userId, subject_id: 'sub-1', linked_task_id: null, linked_session_id: null, title: 'Dynamic Programming LeetCode', description: 'Solve 3 medium DP problems', activity_date: today, start_time: '19:00', end_time: '20:30', category: 'study', priority: 'urgent', estimated_minutes: 90, actual_minutes: null, status: 'pending', notes: null, created_at: today },
-    { id: 'act-9', user_id: userId, subject_id: 'sub-2', linked_task_id: null, linked_session_id: null, title: 'Review Deadlock Prevention Slides', description: 'Banker algorithm practice', activity_date: today, start_time: '21:00', end_time: '22:00', category: 'revision', priority: 'medium', estimated_minutes: 60, actual_minutes: null, status: 'pending', notes: null, created_at: today },
-    { id: 'act-10', user_id: userId, subject_id: null, linked_task_id: null, linked_session_id: null, title: 'Late Evening Reading', description: 'Optional science magazine reading', activity_date: today, start_time: '22:15', end_time: '22:45', category: 'personal', priority: 'low', estimated_minutes: 30, actual_minutes: null, status: 'pending', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], linked_task_id: null, linked_session_id: null, title: 'Binary Trees Revision', description: 'Review traversal algorithms and BST balancing', activity_date: today, start_time: '08:00', end_time: '09:00', category: 'study', priority: 'high', estimated_minutes: 60, actual_minutes: 60, status: 'completed', notes: 'Mastered Morris Traversal', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[1], linked_task_id: null, linked_session_id: null, title: 'OS Lecture: Memory Management', description: 'Virtual memory and paging notes', activity_date: today, start_time: '09:15', end_time: '10:15', category: 'college', priority: 'medium', estimated_minutes: 60, actual_minutes: 60, status: 'completed', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: null, linked_task_id: null, linked_session_id: null, title: 'Morning Coffee & Routine', description: null, activity_date: today, start_time: '10:15', end_time: '10:30', category: 'break', priority: 'low', estimated_minutes: 15, actual_minutes: 15, status: 'completed', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[2], linked_task_id: null, linked_session_id: null, title: 'Network Layer Protocols Practice', description: 'Solve subnetting exercises', activity_date: today, start_time: '11:00', end_time: '12:30', category: 'study', priority: 'high', estimated_minutes: 90, actual_minutes: 90, status: 'completed', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[3], linked_task_id: null, linked_session_id: null, title: 'SQL Query Optimization Lab', description: 'Index creation and EXPLAIN analysis', activity_date: today, start_time: '13:30', end_time: '14:30', category: 'homework', priority: 'medium', estimated_minutes: 60, actual_minutes: 60, status: 'completed', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[4], linked_task_id: null, linked_session_id: null, title: 'React Performance Profiling', description: 'Explore useMemo, memo and virtualization', activity_date: today, start_time: '15:00', end_time: '16:00', category: 'study', priority: 'medium', estimated_minutes: 60, actual_minutes: 60, status: 'completed', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: null, linked_task_id: null, linked_session_id: null, title: 'Jogging & Light Stretching', description: 'Keep the body active', activity_date: today, start_time: '17:00', end_time: '17:45', category: 'exercise', priority: 'low', estimated_minutes: 45, actual_minutes: 45, status: 'completed', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], linked_task_id: null, linked_session_id: null, title: 'Dynamic Programming LeetCode', description: 'Solve 3 medium DP problems', activity_date: today, start_time: '19:00', end_time: '20:30', category: 'study', priority: 'urgent', estimated_minutes: 90, actual_minutes: null, status: 'pending', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[1], linked_task_id: null, linked_session_id: null, title: 'Review Deadlock Prevention Slides', description: 'Banker algorithm practice', activity_date: today, start_time: '21:00', end_time: '22:00', category: 'revision', priority: 'medium', estimated_minutes: 60, actual_minutes: null, status: 'pending', notes: null, created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: null, linked_task_id: null, linked_session_id: null, title: 'Late Evening Reading', description: 'Optional science magazine reading', activity_date: today, start_time: '22:15', end_time: '22:45', category: 'personal', priority: 'low', estimated_minutes: 30, actual_minutes: null, status: 'pending', notes: null, created_at: today },
   ];
 
   // 20 tasks, 15 completed, 5 pending => 75%
   const tasks: Task[] = [];
   for (let i = 1; i <= 15; i++) {
     tasks.push({
-      id: `task-comp-${i}`,
+      id: generateUuid(),
       user_id: userId,
       subject_id: subjects[(i - 1) % subjects.length].id,
       title: `Completed Study Milestone ${i}`,
@@ -156,7 +157,7 @@ function getInitialSeedData(userId: string) {
   ];
   for (let i = 1; i <= 5; i++) {
     tasks.push({
-      id: `task-pend-${i}`,
+      id: generateUuid(),
       user_id: userId,
       subject_id: subjects[(i - 1) % subjects.length].id,
       title: pendingTitles[i - 1],
@@ -177,33 +178,33 @@ function getInitialSeedData(userId: string) {
   // 10 eligible timetable sessions (session_date <= today), 8 completed, 2 missed => 80%
   // Plus 2 future sessions that must NOT count in eligible calculation
   const timetableSessions: TimetableSession[] = [
-    { id: 'sess-1', user_id: userId, subject_id: 'sub-1', title: 'Algorithms Lecture', day_of_week: 1, start_time: '08:00', end_time: '09:30', teacher: 'Prof. Donald Knuth', location: 'Hall A-101', recurrence: 'weekly', session_date: pastDay, status: 'completed', created_at: pastDay },
-    { id: 'sess-2', user_id: userId, subject_id: 'sub-2', title: 'OS Lab Practical', day_of_week: 1, start_time: '10:00', end_time: '11:30', teacher: 'Dr. Andrew Tanenbaum', location: 'CS Lab 2', recurrence: 'weekly', session_date: pastDay, status: 'completed', created_at: pastDay },
-    { id: 'sess-3', user_id: userId, subject_id: 'sub-3', title: 'Networking Seminar', day_of_week: 2, start_time: '09:00', end_time: '10:30', teacher: 'Prof. Vint Cerf', location: 'Room 304', recurrence: 'weekly', session_date: pastDay, status: 'completed', created_at: pastDay },
-    { id: 'sess-4', user_id: userId, subject_id: 'sub-4', title: 'Relational DB Theory', day_of_week: 2, start_time: '11:00', end_time: '12:30', teacher: 'Dr. Edgar Codd', location: 'Hall B-205', recurrence: 'weekly', session_date: pastDay, status: 'completed', created_at: pastDay },
-    { id: 'sess-5', user_id: userId, subject_id: 'sub-5', title: 'Web Architectures', day_of_week: 3, start_time: '08:30', end_time: '10:00', teacher: 'Prof. Tim Berners-Lee', location: 'Room 102', recurrence: 'weekly', session_date: today, status: 'completed', created_at: today },
-    { id: 'sess-6', user_id: userId, subject_id: 'sub-1', title: 'Data Structures Tutorial', day_of_week: 3, start_time: '10:30', end_time: '11:30', teacher: 'TA Sarah Jenkins', location: 'Lab 4', recurrence: 'weekly', session_date: today, status: 'completed', created_at: today },
-    { id: 'sess-7', user_id: userId, subject_id: 'sub-2', title: 'Distributed Systems', day_of_week: 3, start_time: '13:00', end_time: '14:30', teacher: 'Dr. Leslie Lamport', location: 'Auditorium', recurrence: 'weekly', session_date: today, status: 'completed', created_at: today },
-    { id: 'sess-8', user_id: userId, subject_id: 'sub-3', title: 'Socket Programming Lab', day_of_week: 3, start_time: '15:00', end_time: '16:30', teacher: 'Prof. Vint Cerf', location: 'Net Lab', recurrence: 'weekly', session_date: today, status: 'completed', created_at: today },
-    { id: 'sess-9', user_id: userId, subject_id: 'sub-4', title: 'NoSQL & Graph DBs', day_of_week: 2, start_time: '14:00', end_time: '15:30', teacher: 'Dr. Edgar Codd', location: 'Hall B-205', recurrence: 'weekly', session_date: pastDay, status: 'missed', created_at: pastDay },
-    { id: 'sess-10', user_id: userId, subject_id: 'sub-5', title: 'Cloud Deployments', day_of_week: 3, start_time: '17:00', end_time: '18:00', teacher: 'Prof. Tim Berners-Lee', location: 'Room 102', recurrence: 'weekly', session_date: today, status: 'missed', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], title: 'Algorithms Lecture', day_of_week: 1, start_time: '08:00', end_time: '09:30', teacher: 'Prof. Donald Knuth', location: 'Hall A-101', recurrence: 'weekly', session_date: pastDay, status: 'completed', created_at: pastDay },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[1], title: 'OS Lab Practical', day_of_week: 1, start_time: '10:00', end_time: '11:30', teacher: 'Dr. Andrew Tanenbaum', location: 'CS Lab 2', recurrence: 'weekly', session_date: pastDay, status: 'completed', created_at: pastDay },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[2], title: 'Networking Seminar', day_of_week: 2, start_time: '09:00', end_time: '10:30', teacher: 'Prof. Vint Cerf', location: 'Room 304', recurrence: 'weekly', session_date: pastDay, status: 'completed', created_at: pastDay },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[3], title: 'Relational DB Theory', day_of_week: 2, start_time: '11:00', end_time: '12:30', teacher: 'Dr. Edgar Codd', location: 'Hall B-205', recurrence: 'weekly', session_date: pastDay, status: 'completed', created_at: pastDay },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[4], title: 'Web Architectures', day_of_week: 3, start_time: '08:30', end_time: '10:00', teacher: 'Prof. Tim Berners-Lee', location: 'Room 102', recurrence: 'weekly', session_date: today, status: 'completed', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], title: 'Data Structures Tutorial', day_of_week: 3, start_time: '10:30', end_time: '11:30', teacher: 'TA Sarah Jenkins', location: 'Lab 4', recurrence: 'weekly', session_date: today, status: 'completed', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[1], title: 'Distributed Systems', day_of_week: 3, start_time: '13:00', end_time: '14:30', teacher: 'Dr. Leslie Lamport', location: 'Auditorium', recurrence: 'weekly', session_date: today, status: 'completed', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[2], title: 'Socket Programming Lab', day_of_week: 3, start_time: '15:00', end_time: '16:30', teacher: 'Prof. Vint Cerf', location: 'Net Lab', recurrence: 'weekly', session_date: today, status: 'completed', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[3], title: 'NoSQL & Graph DBs', day_of_week: 2, start_time: '14:00', end_time: '15:30', teacher: 'Dr. Edgar Codd', location: 'Hall B-205', recurrence: 'weekly', session_date: pastDay, status: 'missed', created_at: pastDay },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[4], title: 'Cloud Deployments', day_of_week: 3, start_time: '17:00', end_time: '18:00', teacher: 'Prof. Tim Berners-Lee', location: 'Room 102', recurrence: 'weekly', session_date: today, status: 'missed', created_at: today },
     // Future sessions (session_date > today): MUST be excluded from eligible calculations
-    { id: 'sess-fut-1', user_id: userId, subject_id: 'sub-1', title: 'Advanced Graph Algorithms', day_of_week: 4, start_time: '09:00', end_time: '10:30', teacher: 'Prof. Donald Knuth', location: 'Hall A-101', recurrence: 'weekly', session_date: tomorrow, status: 'upcoming', created_at: today },
-    { id: 'sess-fut-2', user_id: userId, subject_id: 'sub-3', title: 'Cybersecurity & TLS', day_of_week: 5, start_time: '11:00', end_time: '12:30', teacher: 'Dr. Bruce Schneier', location: 'Room 201', recurrence: 'weekly', session_date: nextWeek, status: 'upcoming', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], title: 'Advanced Graph Algorithms', day_of_week: 4, start_time: '09:00', end_time: '10:30', teacher: 'Prof. Donald Knuth', location: 'Hall A-101', recurrence: 'weekly', session_date: tomorrow, status: 'upcoming', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[2], title: 'Cybersecurity & TLS', day_of_week: 5, start_time: '11:00', end_time: '12:30', teacher: 'Dr. Bruce Schneier', location: 'Room 201', recurrence: 'weekly', session_date: nextWeek, status: 'upcoming', created_at: today },
   ];
 
   // Study Goals: Target 100 chapters, achieved 60 => 60%
   const goals: StudyGoal[] = [
-    { id: 'goal-1', user_id: userId, subject_id: 'sub-1', title: 'Complete Core CS Chapters', description: 'Master foundational topics across textbook', target_value: 100, achieved_value: 60, unit: 'chapters', start_date: pastDay, deadline: nextWeek, status: 'active', created_at: today },
-    { id: 'goal-2', user_id: userId, subject_id: 'sub-1', title: 'Solve 50 LeetCode Mediums', description: 'Focus on Graphs, Trees, and DP', target_value: 50, achieved_value: 38, unit: 'problems', start_date: pastDay, deadline: nextWeek, status: 'active', created_at: today },
-    { id: 'goal-3', user_id: userId, subject_id: null, title: 'Study 3 Hours Daily', description: 'Maintain consistent deep focus streak', target_value: 21, achieved_value: 18, unit: 'hours', start_date: pastDay, deadline: nextWeek, status: 'active', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], title: 'Complete Core CS Chapters', description: 'Master foundational topics across textbook', target_value: 100, achieved_value: 60, unit: 'chapters', start_date: pastDay, deadline: nextWeek, status: 'active', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], title: 'Solve 50 LeetCode Mediums', description: 'Focus on Graphs, Trees, and DP', target_value: 50, achieved_value: 38, unit: 'problems', start_date: pastDay, deadline: nextWeek, status: 'active', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: null, title: 'Study 3 Hours Daily', description: 'Maintain consistent deep focus streak', target_value: 21, achieved_value: 18, unit: 'hours', start_date: pastDay, deadline: nextWeek, status: 'active', created_at: today },
   ];
 
   const examinations: Examination[] = [
     {
-      id: 'exam-1',
+      id: generateUuid(),
       user_id: userId,
-      subject_id: 'sub-1',
+      subject_id: subIds[0],
       title: 'Midterm: Data Structures & Algorithms',
       exam_date: format(addDays(new Date(), 4), 'yyyy-MM-dd'),
       exam_time: '10:00',
@@ -220,9 +221,9 @@ function getInitialSeedData(userId: string) {
       created_at: today,
     },
     {
-      id: 'exam-2',
+      id: generateUuid(),
       user_id: userId,
-      subject_id: 'sub-2',
+      subject_id: subIds[1],
       title: 'Final Examination: Operating Systems',
       exam_date: format(addDays(new Date(), 14), 'yyyy-MM-dd'),
       exam_time: '14:00',
@@ -239,24 +240,24 @@ function getInitialSeedData(userId: string) {
   ];
 
   const assignments: Assignment[] = [
-    { id: 'ass-1', user_id: userId, subject_id: 'sub-4', title: 'Database Schema Design & Normalization', description: 'Design 3NF relational schema with BCNF verification for an airline booking platform.', deadline: format(addDays(new Date(), 2), 'yyyy-MM-dd'), priority: 'urgent', status: 'in_progress', notes: 'Need to write SQL DDL scripts and ER diagrams.', created_at: today },
-    { id: 'ass-2', user_id: userId, subject_id: 'sub-3', title: 'TCP Socket Client-Server Implementation', description: 'Build concurrent multithreaded chat server using raw sockets in C/Python.', deadline: format(addDays(new Date(), 5), 'yyyy-MM-dd'), priority: 'high', status: 'pending', notes: 'Include packet capture wireshark dump.', created_at: today },
-    { id: 'ass-3', user_id: userId, subject_id: 'sub-5', title: 'Frontend State Management Analysis', description: 'Comparative report on Zustand vs Redux Toolkit vs React Context.', deadline: pastDay, priority: 'medium', status: 'completed', notes: 'Submitted via portal. Received A grade.', created_at: pastDay },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[3], title: 'Database Schema Design & Normalization', description: 'Design 3NF relational schema with BCNF verification for an airline booking platform.', deadline: format(addDays(new Date(), 2), 'yyyy-MM-dd'), priority: 'urgent', status: 'in_progress', notes: 'Need to write SQL DDL scripts and ER diagrams.', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[2], title: 'TCP Socket Client-Server Implementation', description: 'Build concurrent multithreaded chat server using raw sockets in C/Python.', deadline: format(addDays(new Date(), 5), 'yyyy-MM-dd'), priority: 'high', status: 'pending', notes: 'Include packet capture wireshark dump.', created_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[4], title: 'Frontend State Management Analysis', description: 'Comparative report on Zustand vs Redux Toolkit vs React Context.', deadline: pastDay, priority: 'medium', status: 'completed', notes: 'Submitted via portal. Received A grade.', created_at: pastDay },
   ];
 
   const focusSessions: FocusSession[] = [
-    { id: 'foc-1', user_id: userId, subject_id: 'sub-1', duration_minutes: 25, session_type: 'focus', completed: true, started_at: `${today}T08:00:00Z`, ended_at: `${today}T08:25:00Z` },
-    { id: 'foc-2', user_id: userId, subject_id: 'sub-1', duration_minutes: 25, session_type: 'focus', completed: true, started_at: `${today}T08:35:00Z`, ended_at: `${today}T09:00:00Z` },
-    { id: 'foc-3', user_id: userId, subject_id: 'sub-3', duration_minutes: 50, session_type: 'focus', completed: true, started_at: `${today}T11:00:00Z`, ended_at: `${today}T11:50:00Z` },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], duration_minutes: 25, session_type: 'focus', completed: true, started_at: `${today}T08:00:00Z`, ended_at: `${today}T08:25:00Z` },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], duration_minutes: 25, session_type: 'focus', completed: true, started_at: `${today}T08:35:00Z`, ended_at: `${today}T09:00:00Z` },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[2], duration_minutes: 50, session_type: 'focus', completed: true, started_at: `${today}T11:00:00Z`, ended_at: `${today}T11:50:00Z` },
   ];
 
   const reflections: DailyReflection[] = [
-    { id: 'ref-1', user_id: userId, reflection_date: today, morning_notes: 'Woke up energized. Primary focus today is cracking the Graph Algorithms problem set.', evening_notes: 'Solid progress made on Tree traversals. Need to increase break intervals.', daily_objectives: 'Complete 3 major study blocks, solve 5 Leetcode mediums, prepare DB normal form report.', top_priorities: JSON.stringify(['Binary Trees Revision', 'Relational DB Schema', 'OS Memory Paging']), created_at: today },
+    { id: generateUuid(), user_id: userId, reflection_date: today, morning_notes: 'Woke up energized. Primary focus today is cracking the Graph Algorithms problem set.', evening_notes: 'Solid progress made on Tree traversals. Need to increase break intervals.', daily_objectives: 'Complete 3 major study blocks, solve 5 Leetcode mediums, prepare DB normal form report.', top_priorities: JSON.stringify(['Binary Trees Revision', 'Relational DB Schema', 'OS Memory Paging']), created_at: today },
   ];
 
   const notes: Note[] = [
-    { id: 'note-1', user_id: userId, subject_id: 'sub-1', title: 'Dynamic Programming Patterns', content: '# DP Strategy\n\n1. **Identify States**: Parameters determining unique subproblem.\n2. **Transition Function**: Base cases + recurrence.\n3. **Base Cases**: Trivial known outputs.\n4. **Order of Computation**: Bottom-up tabulation vs top-down memoization.', note_type: 'study', created_at: today, updated_at: today },
-    { id: 'note-2', user_id: userId, subject_id: 'sub-2', title: 'Deadlock Necessary Conditions', content: 'Coffman Conditions:\n- Mutual Exclusion\n- Hold and Wait\n- No Preemption\n- Circular Wait\n\nTo break deadlock, eliminate at least one condition.', note_type: 'revision', created_at: today, updated_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[0], title: 'Dynamic Programming Patterns', content: '# DP Strategy\n\n1. **Identify States**: Parameters determining unique subproblem.\n2. **Transition Function**: Base cases + recurrence.\n3. **Base Cases**: Trivial known outputs.\n4. **Order of Computation**: Bottom-up tabulation vs top-down memoization.', note_type: 'study', created_at: today, updated_at: today },
+    { id: generateUuid(), user_id: userId, subject_id: subIds[1], title: 'Deadlock Necessary Conditions', content: 'Coffman Conditions:\n- Mutual Exclusion\n- Hold and Wait\n- No Preemption\n- Circular Wait\n\nTo break deadlock, eliminate at least one condition.', note_type: 'revision', created_at: today, updated_at: today },
   ];
 
   return { subjects, tasks, activities, timetableSessions, goals, examinations, assignments, focusSessions, reflections, notes };
@@ -338,16 +339,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         throw queryError;
       }
 
-      setSubjects(s.data || []);
-      setTasks(t.data || []);
-      setActivities(a.data || []);
-      setTimetableSessions(ts.data || []);
-      setGoals(g.data || []);
-      setExaminations(e.data || []);
-      setAssignments(as2.data || []);
-      setFocusSessions(fs.data || []);
-      setReflections(r.data || []);
-      setNotes(n.data || []);
+      const nextSubjects = s.data || [];
+      const nextTasks = t.data || [];
+      const nextActivities = a.data || [];
+      const nextSessions = ts.data || [];
+      const nextGoals = g.data || [];
+      const nextExams = e.data || [];
+      const nextAssignments = as2.data || [];
+      const nextFocus = fs.data || [];
+      const nextReflections = r.data || [];
+      const nextNotes = n.data || [];
+
+      setSubjects(nextSubjects);
+      setTasks(nextTasks);
+      setActivities(nextActivities);
+      setTimetableSessions(nextSessions);
+      setGoals(nextGoals);
+      setExaminations(nextExams);
+      setAssignments(nextAssignments);
+      setFocusSessions(nextFocus);
+      setReflections(nextReflections);
+      setNotes(nextNotes);
+
+      // Cache synced cloud data locally for offline mobile/web fallback
+      saveLocal('subjects', nextSubjects);
+      saveLocal('tasks', nextTasks);
+      saveLocal('activities', nextActivities);
+      saveLocal('timetableSessions', nextSessions);
+      saveLocal('goals', nextGoals);
+      saveLocal('examinations', nextExams);
+      saveLocal('assignments', nextAssignments);
+      saveLocal('focusSessions', nextFocus);
+      saveLocal('reflections', nextReflections);
+      saveLocal('notes', nextNotes);
     } catch (err) {
       console.warn('Failed to fetch from Supabase, using local store:', err);
       setSubjects(loadLocal('subjects', initial.subjects));
@@ -363,14 +387,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [user, userId, canSyncSupabase, loadLocal]);
+  }, [user, userId, canSyncSupabase, loadLocal, saveLocal]);
 
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
 
-  // Reset to sample data helper
-  const resetToSampleData = useCallback(() => {
+  // Reset to sample data helper (syncs to Supabase when authenticated in cloud mode)
+  const resetToSampleData = useCallback(async () => {
     const initial = getInitialSeedData(userId);
     setSubjects(initial.subjects);
     setTasks(initial.tasks);
@@ -394,8 +418,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveLocal('reflections', initial.reflections);
     saveLocal('notes', initial.notes);
 
+    if (canSyncSupabase && user) {
+      const clearTables = [
+        'daily_activities',
+        'notes',
+        'daily_reflections',
+        'focus_sessions',
+        'assignments',
+        'examinations',
+        'study_goals',
+        'timetable_sessions',
+        'tasks',
+        'subjects',
+      ] as const;
+
+      for (const table of clearTables) {
+        await runSupabaseWrite(`clear ${table}`, supabase.from(table).delete().eq('user_id', user.id));
+      }
+
+      await runSupabaseWrite('seed subjects', supabase.from('subjects').insert(initial.subjects));
+      await runSupabaseWrite('seed tasks', supabase.from('tasks').insert(initial.tasks));
+      await runSupabaseWrite('seed timetable', supabase.from('timetable_sessions').insert(initial.timetableSessions));
+      await runSupabaseWrite('seed activities', supabase.from('daily_activities').insert(initial.activities));
+      await runSupabaseWrite('seed goals', supabase.from('study_goals').insert(initial.goals));
+      await runSupabaseWrite('seed exams', supabase.from('examinations').insert(initial.examinations));
+      await runSupabaseWrite('seed assignments', supabase.from('assignments').insert(initial.assignments));
+      await runSupabaseWrite('seed focus', supabase.from('focus_sessions').insert(initial.focusSessions));
+      await runSupabaseWrite('seed reflections', supabase.from('daily_reflections').insert(initial.reflections));
+      await runSupabaseWrite('seed notes', supabase.from('notes').insert(initial.notes));
+    }
+
     toast({ title: 'Workspace reset to standard student dataset', type: 'info' });
-  }, [userId, saveLocal]);
+  }, [userId, user, canSyncSupabase, saveLocal]);
 
   // ─── Subjects ───
   async function addSubject(data: Partial<Subject>) {

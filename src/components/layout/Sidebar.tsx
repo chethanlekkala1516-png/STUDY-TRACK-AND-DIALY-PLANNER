@@ -20,8 +20,11 @@ import {
   LogOut,
   X,
   Sparkles,
+  Cloud,
+  HardDrive,
 } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth, DEFAULT_DEMO_USER_ID } from '@/contexts/AuthContext';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -48,7 +51,8 @@ const NAV_ITEMS = [
 ];
 
 export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
-  const { profile, signOut } = useAuth();
+  const { profile, user, isDemoMode, signOut } = useAuth();
+  const isCloudSynced = isSupabaseConfigured && !isDemoMode && !!user && user.id !== DEFAULT_DEMO_USER_ID;
   const { theme, setTheme, resolvedTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -226,6 +230,10 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
                 </span>
                 <span className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
                   {profile?.course || 'Academic Track'}
+                </span>
+                <span className={`mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold ${isCloudSynced ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                  {isCloudSynced ? <Cloud className="h-3 w-3" /> : <HardDrive className="h-3 w-3" />}
+                  {isCloudSynced ? 'Supabase Cloud Synced' : 'Local Demo Mode'}
                 </span>
               </div>
             )}

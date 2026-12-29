@@ -28,11 +28,18 @@ export default function SignUp() {
     }
 
     setLoading(true);
-    const { error } = await signUp(email, password, fullName);
+    const { error, needsEmailConfirmation } = await signUp(email, password, fullName);
     setLoading(false);
 
     if (error) {
       toast({ title: 'Registration failed', description: error, type: 'error' });
+    } else if (needsEmailConfirmation) {
+      toast({
+        title: 'Confirm your email',
+        description: 'We sent a verification link to your inbox. Verify it, then sign in.',
+        type: 'info',
+      });
+      navigate('/login');
     } else {
       toast({ title: 'Account created successfully!', type: 'success' });
       navigate('/dashboard');
