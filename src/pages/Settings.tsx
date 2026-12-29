@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from '@/lib/notifications';
 import { SUBJECT_COLORS } from '@/lib/utils';
+import { exportTextFile } from '@/lib/mobile-native';
 
 export default function Settings() {
   const { profile, updateProfile, signOut } = useAuth();
@@ -112,7 +113,7 @@ export default function Settings() {
     setSubjectDialogOpen(false);
   };
 
-  const handleExportData = () => {
+  const handleExportData = async () => {
     const backup = {
       exported_at: new Date().toISOString(),
       profile,
@@ -126,15 +127,10 @@ export default function Settings() {
       notes,
     };
 
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backup, null, 2));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `studyflow_export_${new Date().toISOString().slice(0, 10)}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
+    const filename = `studyflow_export_${new Date().toISOString().slice(0, 10)}.json`;
+    await exportTextFile(filename, JSON.stringify(backup, null, 2), 'application/json');
 
-    toast({ title: 'Student workspace backup downloaded (JSON)', type: 'success' });
+    toast({ title: 'Student workspace backup exported (JSON)', type: 'success' });
   };
 
   return (

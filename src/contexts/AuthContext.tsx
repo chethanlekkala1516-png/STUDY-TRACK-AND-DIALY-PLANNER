@@ -11,6 +11,7 @@ interface AuthContextType {
   isDemoMode: boolean;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error?: string }>;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
+  signInAsDemo: () => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error?: string }>;
   updateProfile: (data: Partial<Profile>) => Promise<void>;
@@ -24,12 +25,13 @@ const AuthContext = createContext<AuthContextType>({
   isDemoMode: false,
   signUp: async () => ({}),
   signIn: async () => ({}),
+  signInAsDemo: async () => ({}),
   signOut: async () => {},
   resetPassword: async () => ({}),
   updateProfile: async () => {},
 });
 
-const DEFAULT_DEMO_USER_ID = 'demo-student-id-101';
+export const DEFAULT_DEMO_USER_ID = 'demo-student-id-101';
 const DEFAULT_DEMO_PROFILE: Profile = {
   id: DEFAULT_DEMO_USER_ID,
   full_name: 'Alex Morgan',
@@ -73,69 +75,97 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const activateLocalDemoUser = () => {
+    const mockUser: User = {
+      id: DEFAULT_DEMO_USER_ID,
+      app_metadata: {},
+      user_metadata: { full_name: DEFAULT_DEMO_PROFILE.full_name },
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+      email: DEFAULT_DEMO_PROFILE.email,
+    } as User;
+
+    let savedProfile = DEFAULT_DEMO_PROFILE;
+    const storedProfile = localStorage.getItem(`studyflow_profile_${DEFAULT_DEMO_USER_ID}`);
+    if (storedProfile) {
+      try {
+        savedProfile = JSON.parse(storedProfile);
+      } catch {
+        savedProfile = DEFAULT_DEMO_PROFILE;
+      }
+    }
+
+    setSession(null);
+    setUser(mockUser);
+    setProfile(savedProfile);
+    setIsDemoMode(true);
+    localStorage.setItem(
+      'studyflow_local_auth',
+      JSON.stringify({ user: mockUser, profile: savedProfile })
+    );
+  };
+
   useEffect(() => {
     if (!isSupabaseConfigured) {
-      // Local persistent authentication
       const storedAuth = localStorage.getItem('studyflow_local_auth');
       if (storedAuth) {
         try {
           const parsed = JSON.parse(storedAuth);
           setUser(parsed.user);
           setProfile(parsed.profile);
+          setIsDemoMode(true);
         } catch {
-          // Fallback to default demo user
-          const mockUser: User = {
-            id: DEFAULT_DEMO_USER_ID,
-            app_metadata: {},
-            user_metadata: { full_name: DEFAULT_DEMO_PROFILE.full_name },
-            aud: 'authenticated',
-            created_at: new Date().toISOString(),
-            email: DEFAULT_DEMO_PROFILE.email,
-          } as User;
-          setUser(mockUser);
-          setProfile(DEFAULT_DEMO_PROFILE);
+          activateLocalDemoUser();
         }
       } else {
-        // Auto-initialize default student profile so user can immediately experience the app
-        const mockUser: User = {
-          id: DEFAULT_DEMO_USER_ID,
-          app_metadata: {},
-          user_metadata: { full_name: DEFAULT_DEMO_PROFILE.full_name },
-          aud: 'authenticated',
-          created_at: new Date().toISOString(),
-          email: DEFAULT_DEMO_PROFILE.email,
-        } as User;
-        setUser(mockUser);
-        setProfile(DEFAULT_DEMO_PROFILE);
-        localStorage.setItem(
-          'studyflow_local_auth',
-          JSON.stringify({ user: mockUser, profile: DEFAULT_DEMO_PROFILE })
-        );
+        activateLocalDemoUser();
       }
       setLoading(false);
       return;
     }
 
-    // Real Supabase Auth
+    // Real Supabase Auth (with local demo session fallback)
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
       if (session?.user) {
+        setSession(session);
+        setUser(session.user);
+        setIsDemoMode(false);
         fetchProfile(session.user.id).finally(() => setLoading(false));
-      } else {
-        setLoading(false);
+        return;
       }
+
+      const storedAuth = localStorage.getItem('studyflow_local_auth');
+      if (storedAuth) {
+        try {
+          const parsed = JSON.parse(storedAuth);
+          if (parsed?.user?.id === DEFAULT_DEMO_USER_ID) {
+            setUser(parsed.user);
+            setProfile(parsed.profile || DEFAULT_DEMO_PROFILE);
+            setIsDemoMode(true);
+          }
+        } catch {
+          localStorage.removeItem('studyflow_local_auth');
+        }
+      }
+      setLoading(false);
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
+        localStorage.removeItem('studyflow_local_auth');
+        setSession(session);
+        setUser(session.user);
+        setIsDemoMode(false);
         fetchProfile(session.user.id);
-      } else {
-        setProfile(null);
+      } else if (event === 'SIGNED_OUT') {
+        const storedAuth = localStorage.getItem('studyflow_local_auth');
+        if (!storedAuth) {
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+        }
       }
     });
 
@@ -226,17 +256,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message };
+    localStorage.removeItem('studyflow_local_auth');
+    setIsDemoMode(false);
+    return {};
+  }
+
+  async function signInAsDemo() {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: DEFAULT_DEMO_PROFILE.email,
+          password: 'demo1234',
+        });
+        if (!error && data.user) {
+          localStorage.removeItem('studyflow_local_auth');
+          setSession(data.session);
+          setUser(data.user);
+          setIsDemoMode(false);
+          await fetchProfile(data.user.id);
+          return {};
+        }
+      } catch (err) {
+        console.warn('Supabase demo sign-in unavailable, using local demo mode:', err);
+      }
+    }
+
+    activateLocalDemoUser();
     return {};
   }
 
   async function signOut() {
-    if (!isSupabaseConfigured) {
+    if (!isSupabaseConfigured || user?.id === DEFAULT_DEMO_USER_ID) {
+      localStorage.removeItem('studyflow_local_auth');
+      setSession(null);
       setUser(null);
       setProfile(null);
-      localStorage.removeItem('studyflow_local_auth');
       return;
     }
     await supabase.auth.signOut();
+    localStorage.removeItem('studyflow_local_auth');
     setProfile(null);
     setUser(null);
     setSession(null);
@@ -258,14 +316,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const updated = { ...(profile || DEFAULT_DEMO_PROFILE), ...data };
     setProfile(updated);
 
-    if (!isSupabaseConfigured) {
+    if (!isSupabaseConfigured || user.id === DEFAULT_DEMO_USER_ID) {
       localStorage.setItem(`studyflow_profile_${user.id}`, JSON.stringify(updated));
       localStorage.setItem('studyflow_local_auth', JSON.stringify({ user, profile: updated }));
       return;
     }
 
     try {
-      await supabase.from('profiles').update(data).eq('id', user.id);
+      const { error } = await supabase.from('profiles').update(data).eq('id', user.id);
+      if (error) {
+        console.warn('Could not update profile on Supabase:', error.message);
+      }
     } catch (err) {
       console.warn('Could not update profile on Supabase:', err);
     }
@@ -281,6 +342,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isDemoMode,
         signUp,
         signIn,
+        signInAsDemo,
         signOut,
         resetPassword,
         updateProfile,

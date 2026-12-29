@@ -1,5 +1,7 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { App as CapacitorApp } from '@capacitor/app';
+import { hideSplashScreen, isNativeApp } from '@/lib/mobile-native';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { AppProvider } from '@/contexts/AppContext';
@@ -44,12 +46,40 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function NativeAppBridge() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    void hideSplashScreen();
+  }, []);
+
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    const listenerPromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      const isRootRoute = location.pathname === '/dashboard' || location.pathname === '/login';
+      if (canGoBack && !isRootRoute) {
+        navigate(-1);
+      } else {
+        void CapacitorApp.exitApp();
+      }
+    });
+
+    return () => {
+      void listenerPromise.then((handle) => handle.remove());
+    };
+  }, [location.pathname, navigate]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
         <AppProvider>
           <ToastContainer />
+          <NativeAppBridge />
           <Routes>
             {/* Public Auth Routes */}
             <Route element={<AuthLayout />}>

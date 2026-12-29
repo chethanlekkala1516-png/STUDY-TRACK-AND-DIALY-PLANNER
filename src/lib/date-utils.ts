@@ -21,12 +21,25 @@ export function formatDateShort(date: string | Date): string {
   return format(d, 'MMM d');
 }
 
+export function getPreferredTimeFormat(): '12' | '24' {
+  if (typeof localStorage === 'undefined') return '12';
+  return localStorage.getItem('studyflow_time_format') === '24' ? '24' : '12';
+}
+
+export function getPreferredWeekStart(): 0 | 1 {
+  if (typeof localStorage === 'undefined') return 1;
+  return localStorage.getItem('studyflow_week_start') === '0' ? 0 : 1;
+}
+
 export function formatTime(time: string): string {
   if (!time) return '';
+  if (getPreferredTimeFormat() === '24') {
+    return formatTime24(time);
+  }
   const [h, m] = time.split(':').map(Number);
   const ampm = h >= 12 ? 'PM' : 'AM';
   const hour = h % 12 || 12;
-  return `${hour}:${m.toString().padStart(2, '0')} ${ampm}`;
+  return `${hour}:${(m || 0).toString().padStart(2, '0')} ${ampm}`;
 }
 
 export function formatTime24(time: string): string {
@@ -62,7 +75,7 @@ export function todayStr(): string {
   return format(new Date(), 'yyyy-MM-dd');
 }
 
-export function getWeekDays(date: Date, weekStartsOn: 0 | 1 = 1): Date[] {
+export function getWeekDays(date: Date, weekStartsOn: 0 | 1 = getPreferredWeekStart()): Date[] {
   const start = startOfWeekFns(date, { weekStartsOn });
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
@@ -120,11 +133,11 @@ export function getMonthDays(date: Date): Date[] {
   });
 }
 
-export function startOfWeekDate(date: Date, weekStartsOn: 0 | 1 = 1): Date {
+export function startOfWeekDate(date: Date, weekStartsOn: 0 | 1 = getPreferredWeekStart()): Date {
   return startOfWeekFns(date, { weekStartsOn });
 }
 
-export function endOfWeekDate(date: Date, weekStartsOn: 0 | 1 = 1): Date {
+export function endOfWeekDate(date: Date, weekStartsOn: 0 | 1 = getPreferredWeekStart()): Date {
   return endOfWeekFns(date, { weekStartsOn });
 }
 

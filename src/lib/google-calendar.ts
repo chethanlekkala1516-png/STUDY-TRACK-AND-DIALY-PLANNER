@@ -1,4 +1,5 @@
 import { toast } from '@/lib/notifications';
+import { exportTextFile } from '@/lib/mobile-native';
 import type { Task, DailyActivity, Examination, Assignment, TimetableSession, Subject } from '@/types';
 
 export interface CalendarEventPayload {
@@ -176,7 +177,13 @@ export function addExamToGoogleCalendar(exam: Examination, subjectName?: string)
     if (Array.isArray(items) && items.length > 0) {
       syllabusText =
         '\nSyllabus Checklist:\n' +
-        items.map((i: any) => `• [${i.completed ? 'X' : ' '}] ${i.title || i}`).join('\n');
+        items
+          .map((i: any) => {
+            const done = Boolean(i?.checked ?? i?.completed);
+            const label = typeof i === 'string' ? i : i?.topic || i?.title || '';
+            return `• [${done ? 'X' : ' '}] ${label}`;
+          })
+          .join('\n');
     }
   } catch {
     if (exam.syllabus) syllabusText = `\nSyllabus: ${exam.syllabus}`;
@@ -199,14 +206,17 @@ export function addExamToGoogleCalendar(exam: Examination, subjectName?: string)
   // Exams default to 3 hours duration
   const startTime = exam.exam_time || '09:30';
   const [h, m] = startTime.split(':').map(Number);
-  const endH = (h + 3).toString().padStart(2, '0');
-  const endTime = `${endH}:${m.toString().padStart(2, '0')}`;
+  const rawEndH = h + 3;
+  const endDate = rawEndH >= 24 ? addOneDay(exam.exam_date) : exam.exam_date;
+  const endH = (rawEndH % 24).toString().padStart(2, '0');
+  const endTime = `${endH}:${(m || 0).toString().padStart(2, '0')}`;
 
   openInGoogleCalendar(
     {
       title: `🎯 EXAM: ${exam.title} ${subjectName ? `[${subjectName}]` : ''}`,
       startDate: exam.exam_date,
       startTime,
+      endDate,
       endTime,
       description: desc,
       location: 'Exam Hall / Campus',
@@ -426,21 +436,14 @@ export function generateStudyScheduleICS(data: {
 /**
  * Download the .ics file directly to student's device
  */
-export function downloadStudyScheduleICS(data: Parameters<typeof generateStudyScheduleICS>[0]) {
+export async function downloadStudyScheduleICS(data: Parameters<typeof generateStudyScheduleICS>[0]) {
   const icsContent = generateStudyScheduleICS(data);
-  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `studyflow_calendar_${new Date().toISOString().slice(0, 10)}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  const filename = `studyflow_calendar_${new Date().toISOString().slice(0, 10)}.ics`;
+  await exportTextFile(filename, icsContent, 'text/calendar');
 
   toast({
-    title: 'Downloaded Calendar (.ics)',
-    description: 'You can now import this file into Google Calendar (Settings → Import & Export).',
+    title: 'Exported Calendar (.ics)',
+    description: 'You can import this file into Google Calendar or Apple Calendar.',
     type: 'success',
   });
 }

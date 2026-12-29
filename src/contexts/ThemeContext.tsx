@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { syncNativeStatusBar } from '@/lib/mobile-native';
 
 type Theme = 'light' | 'dark' | 'system';
 
@@ -34,6 +35,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     setResolved(resolved);
     root.classList.toggle('dark', resolved === 'dark');
+    void syncNativeStatusBar(resolved);
   }, [theme]);
 
   useEffect(() => {
@@ -43,6 +45,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const resolved = e.matches ? 'dark' : 'light';
       setResolved(resolved);
       document.documentElement.classList.toggle('dark', resolved === 'dark');
+      void syncNativeStatusBar(resolved);
     };
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);

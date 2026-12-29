@@ -2,7 +2,7 @@ import type {
   DailyActivity, Task, TimetableSession, StudyGoal,
   PlannerProgress, TaskProgress, TimetableProgress,
 } from '@/types';
-import { parseTimeToMinutes, getDurationBetweenTimes, isOverdue, todayStr } from './date-utils';
+import { parseTimeToMinutes, getDurationBetweenTimes, isOverdue, todayStr, getPrevDay } from './date-utils';
 
 export function calculateDailyPlannerProgress(activities: DailyActivity[]): PlannerProgress {
   const eligible = activities.filter(a => a.status !== 'cancelled');
@@ -118,19 +118,15 @@ export function calculateStudyStreak(activities: DailyActivity[]): number {
   let streak = 0;
   let checkDate = today;
 
-  // If today has no completed activities, start from yesterday
+  // If today has no completed activities, start from yesterday (local date)
   if (!completedDates.has(today)) {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    checkDate = yesterday.toISOString().split('T')[0];
+    checkDate = getPrevDay(today);
     if (!completedDates.has(checkDate)) return 0;
   }
 
   while (completedDates.has(checkDate)) {
     streak++;
-    const d = new Date(checkDate);
-    d.setDate(d.getDate() - 1);
-    checkDate = d.toISOString().split('T')[0];
+    checkDate = getPrevDay(checkDate);
   }
 
   return streak;

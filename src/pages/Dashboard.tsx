@@ -103,8 +103,19 @@ export default function Dashboard() {
 
   // Next upcoming class / session today
   const nextClass = useMemo(() => {
+    const now = new Date();
+    const currentDay = now.getDay();
+    const currentHHmm = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
     return timetableSessions
-      .filter((s) => s.status !== 'cancelled' && (s.session_date === today || !s.session_date))
+      .filter((s) => {
+        if (s.status === 'cancelled' || s.status === 'completed' || s.status === 'missed' || s.status === 'skipped') {
+          return false;
+        }
+        const isTodaySession = s.session_date ? s.session_date === today : s.day_of_week === currentDay;
+        if (!isTodaySession) return false;
+        return (s.end_time || s.start_time) > currentHHmm;
+      })
       .sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
   }, [timetableSessions, today]);
 

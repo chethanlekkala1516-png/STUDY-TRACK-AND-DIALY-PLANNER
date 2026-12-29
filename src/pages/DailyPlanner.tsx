@@ -56,6 +56,7 @@ import {
 import { calculateDailyPlannerProgress } from '@/lib/calculations';
 import { CATEGORY_COLORS, PRIORITY_COLORS } from '@/lib/utils';
 import { toast } from '@/lib/notifications';
+import { triggerHaptic } from '@/lib/mobile-native';
 import { GoogleCalendarIcon } from '@/components/GoogleCalendarIcon';
 import { GoogleCalendarSyncModal } from '@/components/GoogleCalendarSyncModal';
 import { addActivityToGoogleCalendar } from '@/lib/google-calendar';
@@ -282,6 +283,7 @@ export default function DailyPlanner() {
   const handleToggleComplete = async (act: DailyActivity) => {
     const nextStatus: ActivityStatus = act.status === 'completed' ? 'pending' : 'completed';
     const dur = getDurationBetweenTimes(act.start_time, act.end_time);
+    void triggerHaptic(nextStatus === 'completed' ? 'success' : 'light');
     await updateActivity(act.id, {
       status: nextStatus,
       actual_minutes: nextStatus === 'completed' ? dur : null,
@@ -289,14 +291,14 @@ export default function DailyPlanner() {
   };
 
   const handleDuplicate = async (act: DailyActivity) => {
+    const { id: _id, user_id: _userId, created_at: _createdAt, ...rest } = act;
     await addActivity({
-      ...act,
+      ...rest,
       title: `${act.title} (Copy)`,
       activity_date: selectedDate,
       status: 'pending',
       actual_minutes: null,
     });
-    toast({ title: 'Activity duplicated', type: 'success' });
   };
 
   const handlePostpone = async (act: DailyActivity) => {

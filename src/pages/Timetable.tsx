@@ -43,12 +43,13 @@ import {
   getDayName,
   getDurationBetweenTimes,
   formatDateShort,
+  getPreferredWeekStart,
 } from '@/lib/date-utils';
 import { STATUS_COLORS } from '@/lib/utils';
 import { toast } from '@/lib/notifications';
 import type { TimetableSession, SessionStatus, Recurrence } from '@/types';
 
-const DAYS = [
+const MONDAY_FIRST_DAYS = [
   { index: 1, name: 'Monday' },
   { index: 2, name: 'Tuesday' },
   { index: 3, name: 'Wednesday' },
@@ -58,8 +59,14 @@ const DAYS = [
   { index: 0, name: 'Sunday' },
 ];
 
+const SUNDAY_FIRST_DAYS = [
+  { index: 0, name: 'Sunday' },
+  ...MONDAY_FIRST_DAYS.slice(0, 6),
+];
+
 export default function Timetable() {
   const { timetableSessions, subjects, addSession, updateSession, deleteSession } = useApp();
+  const DAYS = getPreferredWeekStart() === 0 ? SUNDAY_FIRST_DAYS : MONDAY_FIRST_DAYS;
 
   const [currentView, setCurrentView] = useState<'weekly' | 'daily'>('weekly');
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDay());

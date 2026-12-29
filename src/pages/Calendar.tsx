@@ -18,6 +18,8 @@ import {
   todayStr,
   getMonthDays,
   getWeekDays,
+  getPreferredWeekStart,
+  getDay,
   format,
   isSameDay,
   formatTime,
@@ -88,11 +90,24 @@ export default function CalendarPage() {
     setCurrentDate(new Date());
   };
 
-  // Days for month view
+  const weekStartsOn = getPreferredWeekStart();
+
+  // Days for month view + leading padding so dates align under weekday headers
   const monthDays = useMemo(() => getMonthDays(currentDate), [currentDate]);
+  const leadingEmptyDays = useMemo(() => {
+    if (monthDays.length === 0) return 0;
+    return (getDay(monthDays[0]) - weekStartsOn + 7) % 7;
+  }, [monthDays, weekStartsOn]);
+  const weekdayHeaders = useMemo(
+    () =>
+      weekStartsOn === 1
+        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    [weekStartsOn]
+  );
 
   // Days for week view
-  const weekDays = useMemo(() => getWeekDays(currentDate), [currentDate]);
+  const weekDays = useMemo(() => getWeekDays(currentDate, weekStartsOn), [currentDate, weekStartsOn]);
 
   // Helper to fetch unified events for any day string
   const getDayEvents = (dateStr: string) => {
@@ -227,13 +242,17 @@ export default function CalendarPage() {
         <Card>
           <CardContent className="p-4">
             <div className="grid grid-cols-7 gap-2">
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              {weekdayHeaders.map((d) => (
                 <div
                   key={d}
                   className="text-center font-bold text-xs text-gray-400 uppercase py-2 border-b border-gray-100 dark:border-gray-800"
                 >
                   {d}
                 </div>
+              ))}
+
+              {Array.from({ length: leadingEmptyDays }).map((_, idx) => (
+                <div key={`empty-${idx}`} className="min-h-[110px] rounded-xl bg-gray-50/40 dark:bg-gray-900/30" />
               ))}
 
               {monthDays.map((dateObj) => {

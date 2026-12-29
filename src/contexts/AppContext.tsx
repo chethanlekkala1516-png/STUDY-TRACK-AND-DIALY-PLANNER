@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { useAuth } from './AuthContext';
+import { useAuth, DEFAULT_DEMO_USER_ID } from './AuthContext';
 import { toast } from '@/lib/notifications';
 import { todayStr, format, addDays, subDays } from '@/lib/date-utils';
 import type {
@@ -65,6 +65,36 @@ interface AppContextType {
 }
 
 const AppContext = createContext<AppContextType>({} as AppContextType);
+
+function generateUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+async function runSupabaseWrite(
+  actionLabel: string,
+  operation: PromiseLike<{ error: { message: string } | null }>
+) {
+  try {
+    const { error } = await operation;
+    if (error) {
+      console.warn(`Supabase ${actionLabel} error:`, error.message);
+      toast({
+        title: `Cloud sync failed (${actionLabel})`,
+        description: error.message,
+        type: 'warning',
+      });
+    }
+  } catch (err) {
+    console.warn(`Supabase ${actionLabel} exception:`, err);
+  }
+}
 
 // Helper for initial seed generation
 function getInitialSeedData(userId: string) {
@@ -266,13 +296,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(`studyflow_${userId}_${key}`, JSON.stringify(data));
   }, [userId]);
 
+  const canSyncSupabase = isSupabaseConfigured && !!user && user.id !== DEFAULT_DEMO_USER_ID;
+
   const fetchAll = useCallback(async () => {
     if (!user) return;
     setLoading(true);
 
     const initial = getInitialSeedData(userId);
 
-    if (!isSupabaseConfigured) {
+    if (!canSyncSupabase) {
       setSubjects(loadLocal('subjects', initial.subjects));
       setTasks(loadLocal('tasks', initial.tasks));
       setActivities(loadLocal('activities', initial.activities));
@@ -301,30 +333,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         supabase.from('notes').select('*').eq('user_id', user.id).order('updated_at', { ascending: false }),
       ]);
 
-      // If user has no subjects in Supabase yet, seed initial subjects
-      if (!s.data || s.data.length === 0) {
-        setSubjects(loadLocal('subjects', initial.subjects));
-        setTasks(loadLocal('tasks', initial.tasks));
-        setActivities(loadLocal('activities', initial.activities));
-        setTimetableSessions(loadLocal('timetableSessions', initial.timetableSessions));
-        setGoals(loadLocal('goals', initial.goals));
-        setExaminations(loadLocal('examinations', initial.examinations));
-        setAssignments(loadLocal('assignments', initial.assignments));
-        setFocusSessions(loadLocal('focusSessions', initial.focusSessions));
-        setReflections(loadLocal('reflections', initial.reflections));
-        setNotes(loadLocal('notes', initial.notes));
-      } else {
-        setSubjects(s.data || []);
-        setTasks(t.data || []);
-        setActivities(a.data || []);
-        setTimetableSessions(ts.data || []);
-        setGoals(g.data || []);
-        setExaminations(e.data || []);
-        setAssignments(as2.data || []);
-        setFocusSessions(fs.data || []);
-        setReflections(r.data || []);
-        setNotes(n.data || []);
+      const queryError = [s, t, a, ts, g, e, as2, fs, r, n].find((res) => res.error)?.error;
+      if (queryError) {
+        throw queryError;
       }
+
+      setSubjects(s.data || []);
+      setTasks(t.data || []);
+      setActivities(a.data || []);
+      setTimetableSessions(ts.data || []);
+      setGoals(g.data || []);
+      setExaminations(e.data || []);
+      setAssignments(as2.data || []);
+      setFocusSessions(fs.data || []);
+      setReflections(r.data || []);
+      setNotes(n.data || []);
     } catch (err) {
       console.warn('Failed to fetch from Supabase, using local store:', err);
       setSubjects(loadLocal('subjects', initial.subjects));
@@ -340,7 +363,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [user, userId, loadLocal]);
+  }, [user, userId, canSyncSupabase, loadLocal]);
 
   useEffect(() => {
     fetchAll();
@@ -376,14 +399,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // ─── Subjects ───
   async function addSubject(data: Partial<Subject>) {
-    const newId = `sub_${Date.now()}`;
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newSubject: Subject = {
-      id: newId,
-      user_id: userId,
       name: data.name || 'New Subject',
       color: data.color || '#6366f1',
       created_at: new Date().toISOString(),
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setSubjects((prev) => {
@@ -392,12 +415,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('subjects').insert(newSubject);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert subject', supabase.from('subjects').insert(newSubject));
     }
     toast({ title: 'Subject added', type: 'success' });
     return newSubject;
@@ -409,12 +428,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('subjects', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('subjects').update(data).eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update subject', supabase.from('subjects').update(data).eq('id', id));
     }
     toast({ title: 'Subject updated', type: 'success' });
   }
@@ -425,12 +440,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('subjects', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('subjects').delete().eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('delete subject', supabase.from('subjects').delete().eq('id', id));
     }
     toast({ title: 'Subject deleted', type: 'success' });
   }
@@ -438,9 +449,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // ─── Tasks ───
   async function addTask(data: Partial<Task>) {
     const now = new Date().toISOString();
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newTask: Task = {
-      id: `task_${Date.now()}`,
-      user_id: userId,
       subject_id: data.subject_id || null,
       title: data.title || 'Untitled Task',
       description: data.description || null,
@@ -454,7 +464,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notes: data.notes || null,
       created_at: now,
       updated_at: now,
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setTasks((prev) => {
@@ -463,12 +475,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('tasks').insert(newTask);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert task', supabase.from('tasks').insert(newTask));
     }
     toast({ title: 'Task created successfully', type: 'success' });
     return newTask;
@@ -481,12 +489,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('tasks', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('tasks').update({ ...data, updated_at: now }).eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update task', supabase.from('tasks').update({ ...data, updated_at: now }).eq('id', id));
     }
     toast({ title: 'Task updated', type: 'success' });
   }
@@ -497,21 +501,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('tasks', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('tasks').delete().eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('delete task', supabase.from('tasks').delete().eq('id', id));
     }
     toast({ title: 'Task deleted', type: 'info' });
   }
 
   // ─── Daily Activities ───
   async function addActivity(data: Partial<DailyActivity>) {
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newAct: DailyActivity = {
-      id: `act_${Date.now()}`,
-      user_id: userId,
       subject_id: data.subject_id || null,
       linked_task_id: data.linked_task_id || null,
       linked_session_id: data.linked_session_id || null,
@@ -527,7 +526,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       status: data.status || 'pending',
       notes: data.notes || null,
       created_at: new Date().toISOString(),
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setActivities((prev) => {
@@ -536,12 +537,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('daily_activities').insert(newAct);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert activity', supabase.from('daily_activities').insert(newAct));
     }
     toast({ title: 'Activity added to planner', type: 'success' });
     return newAct;
@@ -553,12 +550,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('activities', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('daily_activities').update(data).eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update activity', supabase.from('daily_activities').update(data).eq('id', id));
     }
   }
 
@@ -568,21 +561,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('activities', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('daily_activities').delete().eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('delete activity', supabase.from('daily_activities').delete().eq('id', id));
     }
     toast({ title: 'Activity removed from schedule', type: 'info' });
   }
 
   // ─── Timetable Sessions ───
   async function addSession(data: Partial<TimetableSession>) {
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newSession: TimetableSession = {
-      id: `sess_${Date.now()}`,
-      user_id: userId,
       subject_id: data.subject_id || null,
       title: data.title || 'Class Session',
       day_of_week: data.day_of_week !== undefined ? data.day_of_week : 1,
@@ -594,7 +582,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       session_date: data.session_date || todayStr(),
       status: data.status || 'upcoming',
       created_at: new Date().toISOString(),
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setTimetableSessions((prev) => {
@@ -603,12 +593,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('timetable_sessions').insert(newSession);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert session', supabase.from('timetable_sessions').insert(newSession));
     }
     toast({ title: 'Timetable session scheduled', type: 'success' });
     return newSession;
@@ -620,12 +606,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('timetableSessions', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('timetable_sessions').update(data).eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update session', supabase.from('timetable_sessions').update(data).eq('id', id));
     }
   }
 
@@ -635,21 +617,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('timetableSessions', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('timetable_sessions').delete().eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('delete session', supabase.from('timetable_sessions').delete().eq('id', id));
     }
     toast({ title: 'Session deleted', type: 'info' });
   }
 
   // ─── Study Goals ───
   async function addGoal(data: Partial<StudyGoal>) {
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newGoal: StudyGoal = {
-      id: `goal_${Date.now()}`,
-      user_id: userId,
       subject_id: data.subject_id || null,
       title: data.title || 'New Academic Goal',
       description: data.description || null,
@@ -660,7 +637,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deadline: data.deadline || null,
       status: data.status || 'active',
       created_at: new Date().toISOString(),
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setGoals((prev) => {
@@ -669,12 +648,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('study_goals').insert(newGoal);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert goal', supabase.from('study_goals').insert(newGoal));
     }
     toast({ title: 'Study goal established', type: 'success' });
     return newGoal;
@@ -686,12 +661,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('goals', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('study_goals').update(data).eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update goal', supabase.from('study_goals').update(data).eq('id', id));
     }
     toast({ title: 'Goal progress recorded', type: 'success' });
   }
@@ -702,21 +673,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('goals', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('study_goals').delete().eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('delete goal', supabase.from('study_goals').delete().eq('id', id));
     }
     toast({ title: 'Goal removed', type: 'info' });
   }
 
   // ─── Examinations ───
   async function addExam(data: Partial<Examination>) {
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newExam: Examination = {
-      id: `exam_${Date.now()}`,
-      user_id: userId,
       subject_id: data.subject_id || null,
       title: data.title || 'Upcoming Exam',
       exam_date: data.exam_date || todayStr(),
@@ -726,7 +692,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       preparation_status: data.preparation_status || 'not_started',
       notes: data.notes || null,
       created_at: new Date().toISOString(),
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setExaminations((prev) => {
@@ -735,12 +703,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('examinations').insert(newExam);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert exam', supabase.from('examinations').insert(newExam));
     }
     toast({ title: 'Exam scheduled', type: 'success' });
     return newExam;
@@ -752,12 +716,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('examinations', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('examinations').update(data).eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update exam', supabase.from('examinations').update(data).eq('id', id));
     }
     toast({ title: 'Exam updated', type: 'success' });
   }
@@ -768,21 +728,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('examinations', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('examinations').delete().eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('delete exam', supabase.from('examinations').delete().eq('id', id));
     }
     toast({ title: 'Exam removed', type: 'info' });
   }
 
   // ─── Assignments ───
   async function addAssignment(data: Partial<Assignment>) {
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newAss: Assignment = {
-      id: `ass_${Date.now()}`,
-      user_id: userId,
       subject_id: data.subject_id || null,
       title: data.title || 'Assignment Task',
       description: data.description || null,
@@ -791,7 +746,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       status: data.status || 'pending',
       notes: data.notes || null,
       created_at: new Date().toISOString(),
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setAssignments((prev) => {
@@ -800,12 +757,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('assignments').insert(newAss);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert assignment', supabase.from('assignments').insert(newAss));
     }
     toast({ title: 'Assignment added', type: 'success' });
     return newAss;
@@ -817,12 +770,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('assignments', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('assignments').update(data).eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update assignment', supabase.from('assignments').update(data).eq('id', id));
     }
     toast({ title: 'Assignment updated', type: 'success' });
   }
@@ -833,28 +782,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('assignments', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('assignments').delete().eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('delete assignment', supabase.from('assignments').delete().eq('id', id));
     }
     toast({ title: 'Assignment removed', type: 'info' });
   }
 
   // ─── Focus Sessions ───
   async function addFocusSession(data: Partial<FocusSession>) {
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newSession: FocusSession = {
-      id: `foc_${Date.now()}`,
-      user_id: userId,
       subject_id: data.subject_id || null,
       duration_minutes: data.duration_minutes || 25,
       session_type: data.session_type || 'focus',
       completed: data.completed !== undefined ? data.completed : true,
       started_at: data.started_at || new Date().toISOString(),
       ended_at: data.ended_at || new Date().toISOString(),
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setFocusSessions((prev) => {
@@ -863,12 +809,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('focus_sessions').insert(newSession);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert focus session', supabase.from('focus_sessions').insert(newSession));
     }
     return newSession;
   }
@@ -879,6 +821,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('focusSessions', updated);
       return updated;
     });
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update focus session', supabase.from('focus_sessions').update(data).eq('id', id));
+    }
   }
 
   // ─── Reflections ───
@@ -897,36 +842,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         saveLocal('reflections', next);
         return next;
       });
-      if (isSupabaseConfigured) {
-        try {
-          await supabase.from('daily_reflections').update(data).eq('id', existing.id);
-        } catch (err) {
-          console.warn('Supabase sync error', err);
-        }
+      if (canSyncSupabase) {
+        await runSupabaseWrite('update reflection', supabase.from('daily_reflections').update(data).eq('id', existing.id));
       }
     } else {
+      const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
       const newRef: DailyReflection = {
-        id: `ref_${Date.now()}`,
-        user_id: userId,
         reflection_date: date,
         morning_notes: data.morning_notes || null,
         evening_notes: data.evening_notes || null,
         daily_objectives: data.daily_objectives || null,
         top_priorities: data.top_priorities || null,
         created_at: new Date().toISOString(),
-        ...data,
+        ...rest,
+        id: generateUuid(),
+        user_id: userId,
       };
       setReflections((prev) => {
         const next = [newRef, ...prev];
         saveLocal('reflections', next);
         return next;
       });
-      if (isSupabaseConfigured) {
-        try {
-          await supabase.from('daily_reflections').insert(newRef);
-        } catch (err) {
-          console.warn('Supabase sync error', err);
-        }
+      if (canSyncSupabase) {
+        await runSupabaseWrite('insert reflection', supabase.from('daily_reflections').insert(newRef));
       }
     }
     toast({ title: 'Daily reflections saved', type: 'success' });
@@ -935,16 +873,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // ─── Notes ───
   async function addNote(data: Partial<Note>) {
     const now = new Date().toISOString();
+    const { id: _ignoredId, user_id: _ignoredUserId, ...rest } = data;
     const newNote: Note = {
-      id: `note_${Date.now()}`,
-      user_id: userId,
       subject_id: data.subject_id || null,
       title: data.title || 'Untitled Note',
       content: data.content || '',
       note_type: data.note_type || 'study',
       created_at: now,
       updated_at: now,
-      ...data,
+      ...rest,
+      id: generateUuid(),
+      user_id: userId,
     };
 
     setNotes((prev) => {
@@ -953,12 +892,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('notes').insert(newNote);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('insert note', supabase.from('notes').insert(newNote));
     }
     toast({ title: 'Note created', type: 'success' });
     return newNote;
@@ -971,12 +906,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('notes', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('notes').update({ ...data, updated_at: now }).eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('update note', supabase.from('notes').update({ ...data, updated_at: now }).eq('id', id));
     }
     toast({ title: 'Note saved', type: 'success' });
   }
@@ -987,12 +918,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveLocal('notes', updated);
       return updated;
     });
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('notes').delete().eq('id', id);
-      } catch (err) {
-        console.warn('Supabase sync error', err);
-      }
+    if (canSyncSupabase) {
+      await runSupabaseWrite('delete note', supabase.from('notes').delete().eq('id', id));
     }
     toast({ title: 'Note deleted', type: 'info' });
   }

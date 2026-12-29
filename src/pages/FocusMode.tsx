@@ -26,6 +26,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { todayStr, formatTime, formatDateTime } from '@/lib/date-utils';
 import { toast } from '@/lib/notifications';
+import { notifyStudyAlert, triggerHaptic } from '@/lib/mobile-native';
 
 type Mode = 'focus' | 'break' | 'long_break';
 
@@ -42,6 +43,7 @@ export default function FocusMode() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('none');
   const [customMinutes, setCustomMinutes] = useState<number>(25);
 
+  const [activeDurationSeconds, setActiveDurationSeconds] = useState<number>(DEFAULT_DURATIONS.focus);
   const [timeLeft, setTimeLeft] = useState<number>(DEFAULT_DURATIONS.focus);
   const [isActive, setIsActive] = useState<boolean>(false);
   const [sessionStartTime, setSessionStartTime] = useState<string | null>(null);
@@ -74,11 +76,7 @@ export default function FocusMode() {
   const handleSessionCompleted = async () => {
     setIsActive(false);
 
-    const durationMin = Math.round(
-      (DEFAULT_DURATIONS[mode] - timeLeft > 0
-        ? DEFAULT_DURATIONS[mode]
-        : (customMinutes || 25) * 60) / 60
-    );
+    const durationMin = Math.max(1, Math.round(activeDurationSeconds / 60));
 
     await addFocusSession({
       subject_id: selectedSubjectId === 'none' ? null : selectedSubjectId,
@@ -89,26 +87,33 @@ export default function FocusMode() {
       ended_at: new Date().toISOString(),
     });
 
+    const completedTitle = `${mode === 'focus' ? 'Focus Session' : 'Break'} Completed! 🎉`;
     toast({
-      title: `${mode === 'focus' ? 'Focus Session' : 'Break'} Completed! 🎉`,
+      title: completedTitle,
       description: 'Your session has been logged in focus history.',
       type: 'success',
     });
+    void triggerHaptic('success');
+    void notifyStudyAlert(
+      completedTitle,
+      mode === 'focus'
+        ? 'Great work! Time for a short break.'
+        : 'Break finished — ready for your next focus session.'
+    );
 
     // Auto-advance mode
-    if (mode === 'focus') {
-      setMode('break');
-      setTimeLeft(DEFAULT_DURATIONS.break);
-    } else {
-      setMode('focus');
-      setTimeLeft(DEFAULT_DURATIONS.focus);
-    }
+    const nextMode: Mode = mode === 'focus' ? 'break' : 'focus';
+    setMode(nextMode);
+    setActiveDurationSeconds(DEFAULT_DURATIONS[nextMode]);
+    setTimeLeft(DEFAULT_DURATIONS[nextMode]);
+    setSessionStartTime(null);
   };
 
   const startTimer = () => {
     if (!sessionStartTime) {
       setSessionStartTime(new Date().toISOString());
     }
+    void triggerHaptic('light');
     setIsActive(true);
   };
 
@@ -118,21 +123,24 @@ export default function FocusMode() {
 
   const resetTimer = () => {
     setIsActive(false);
-    setTimeLeft(DEFAULT_DURATIONS[mode]);
+    setTimeLeft(activeDurationSeconds);
     setSessionStartTime(null);
   };
 
   const switchMode = (newMode: Mode) => {
     setIsActive(false);
     setMode(newMode);
+    setActiveDurationSeconds(DEFAULT_DURATIONS[newMode]);
     setTimeLeft(DEFAULT_DURATIONS[newMode]);
     setSessionStartTime(null);
   };
 
   const applyCustomDuration = () => {
     if (customMinutes <= 0) return;
+    const customSecs = Math.round(customMinutes * 60);
     setIsActive(false);
-    setTimeLeft(customMinutes * 60);
+    setActiveDurationSeconds(customSecs);
+    setTimeLeft(customSecs);
     setSessionStartTime(null);
     toast({ title: `Duration set to ${customMinutes} minutes`, type: 'info' });
   };
@@ -143,7 +151,7 @@ export default function FocusMode() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  const totalDuration = DEFAULT_DURATIONS[mode];
+  const totalDuration = activeDurationSeconds;
   const progressPercent = Math.round(((totalDuration - timeLeft) / totalDuration) * 100);
 
   const getSubject = (subId: string | null) => {
